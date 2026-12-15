@@ -5659,5 +5659,23 @@
   "organizer": "富涵居家長照機構",
   "price": "2200",
   "online": false
+ },
+ "97714": {
+  "title": "2027 ★齡活★ BA10翻身拍背+BA11肢關活動",
+  "start": "2027-04-17",
+  "end": "2027-04-17",
+  "location": "新北市板橋區海山路19號",
+  "organizer": "齡活長照",
+  "price": "800",
+  "online": false
+ },
+ "97747": {
+  "title": "基本救命術CPR+AED訓練課程",
+  "start": "2026-12-19",
+  "end": "2026-12-19",
+  "location": "高雄市三民區建國二路42號14樓",
+  "organizer": "富涵居家長照機構",
+  "price": "1000",
+  "online": false
  }
 }
