@@ -293,6 +293,21 @@ svg.ava { display: block; width: 100%; height: auto; overflow: visible; }
 .setup summary { cursor: pointer; font: 700 1.125rem var(--font-display); }
 .setup-body { display: grid; gap: 14px; margin-top: 14px; }
 .setup-note { font-size: .875rem; color: var(--muted); }
+.people { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.people label { font-weight: 700; }
+.people .btn { min-width: 46px; font-size: 1.25rem; line-height: 1; padding: 10px 12px; }
+.people input {
+  width: 4.2em;
+  text-align: center;
+  background: var(--sheet);
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
+  border-radius: 8px;
+  padding: 7px 6px;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.people-note { flex-basis: 100%; font-size: .875rem; color: var(--muted); }
 .setup-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .field { display: grid; gap: 6px; min-width: 0; }
 .field label { font-size: .875rem; font-weight: 500; }
@@ -399,7 +414,8 @@ dialog.sheet.is-big .rs-amt { color: var(--vermilion-lo); }
   <header class="banner">
     <h1>爬階梯</h1>
     <span class="seal" aria-hidden="true">紅包</span>
-    <p id="subtitle">12 人，爬到哪包拿哪包</p>
+    <p id="subtitle">11 人，爬到哪包拿哪包</p>
+    <button type="button" class="btn btn-ghost btn-small" id="btnPeople">改人數與金額</button>
   </header>
 
   <main class="stage">
@@ -443,7 +459,7 @@ dialog.sheet.is-big .rs-amt { color: var(--vermilion-lo); }
     </section>
 
     <section aria-labelledby="hLog">
-      <h2 id="hLog">誰拿到什麼 <span id="progress">0 / 12</span></h2>
+      <h2 id="hLog">誰拿到什麼 <span id="progress">0 / 11</span></h2>
       <p class="log-empty" id="logEmpty">還沒有人開爬。</p>
       <ol class="log" id="log"></ol>
       <div class="side-actions">
@@ -456,6 +472,13 @@ dialog.sheet.is-big .rs-amt { color: var(--vermilion-lo); }
     <details class="setup" id="setup">
       <summary>改名單與紅包金額</summary>
       <div class="setup-body">
+        <div class="people">
+          <label for="inPeople">人數</label>
+          <button type="button" class="btn btn-ghost btn-small" id="btnLess" aria-label="少一人">−</button>
+          <input type="number" id="inPeople" min="2" inputmode="numeric" autocomplete="off">
+          <button type="button" class="btn btn-ghost btn-small" id="btnMore" aria-label="多一人">＋</button>
+          <p class="people-note" id="peopleNote" aria-live="polite"></p>
+        </div>
         <p class="setup-note">一行一個。目前是範例，請換成真實姓名與金額。金額最高的那包會當作頭獎；也可以填文字，例如「下午茶一份」。套用後會換一座新梯子，人物也會重來。</p>
         <div class="setup-cols">
           <div class="field">
@@ -511,8 +534,9 @@ dialog.sheet.is-big .rs-amt { color: var(--vermilion-lo); }
 const $ = id => document.getElementById(id);
 const SVGNS = 'http://www.w3.org/2000/svg';
 const KEY = 'ladder-hongbao-v2';
-const DEFAULT_NAMES = Array.from({ length: 12 }, (_, i) => `參加者 ${i + 1}`);
-const DEFAULT_PRIZES = ['3600', '2200', '1800', '1200', '1200', '1000', '1000', '1000', '1000', '1000', '1000', '1000'];
+const DEFAULT_NAMES = Array.from({ length: 11 }, (_, i) => `參加者 ${i + 1}`);
+const DEFAULT_PRIZES = ['3600', '2200', '1800', '1200', '1200', '1000', '1000', '1000', '1000', '1000', '1000'];
+const PRIZES_12 = [...DEFAULT_PRIZES, '1000'];      // what the page started with when it was set up for 12 people
 /* The amounts the page used to start with. A saved game that still holds them untouched,
    with no envelope opened yet, moves to the current amounts. */
 const OLD_PRIZES = ['2000', '1000', '1000', '600', '600', '600', '300', '300', '300', '300', '300', '300'];
@@ -520,8 +544,8 @@ function adoptPrizes(s, opened) {
   const same = s.prizes.length === OLD_PRIZES.length && s.prizes.every((x, i) => String(x) === OLD_PRIZES[i]);
   const draft = s.draftPrizes == null || s.draftPrizes === OLD_PRIZES.join('\n');
   if (same && draft && !opened) {
-    s.prizes = DEFAULT_PRIZES.slice();
-    s.draftPrizes = DEFAULT_PRIZES.join('\n');
+    s.prizes = PRIZES_12.slice();
+    s.draftPrizes = PRIZES_12.join('\n');
   }
   return s;
 }
@@ -665,6 +689,13 @@ function makeRungs(n) {
   }
   return rungs;
 }
+/* A saved game for the 12 sample people that nobody has touched: drop it, so the page starts with 11.
+   Games made since then carry `size`, so choosing 12 people on purpose is kept. */
+function untouched12(s) {
+  const names = Array.from({ length: 12 }, (_, i) => `參加者 ${i + 1}`).join('\n'), prizes = PRIZES_12.join('\n');
+  return s.size == null && s.names.join('\n') === names && s.prizes.join('\n') === prizes &&
+    (s.draftNames ?? names) === names && (s.draftPrizes ?? prizes) === prizes && !(s.turn || s.climbed.length || s.seats.some(x => x !== null));
+}
 function fresh(names, prizes, keep = {}) {
   const n = names.length;
   return {
@@ -675,7 +706,7 @@ function fresh(names, prizes, keep = {}) {
     rungs: makeRungs(n),
     turn: 0, climbed: [], phase: 'join',
     sound: keep.sound !== false,
-    draftNames: names.join('\n'), draftPrizes: prizes.join('\n'),
+    draftNames: names.join('\n'), draftPrizes: prizes.join('\n'), size: names.length,
   };
 }
 function valid(s) {
@@ -708,7 +739,9 @@ function save() {
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    return valid(s) ? adoptPrizes(s, s.climbed.length) : null;
+    if (!valid(s)) return null;
+    const kept = adoptPrizes(s, s.climbed.length);
+    return untouched12(kept) ? null : kept;
   } catch { return null; }
 }
 
@@ -942,7 +975,44 @@ function renderTally() {
   const nums = prizes.map(prizeValue).filter(v => v !== null);
   const sum = nums.reduce((a, b) => a + b, 0);
   $('prizesTally').textContent = `${prizes.length} 包` + (nums.length ? `，合計 $${sum.toLocaleString('en-US')}` : '');
+  const box = $('inPeople');
+  if (document.activeElement !== box) box.value = names.length;
+  $('btnLess').disabled = names.length <= 2;
+  $('btnMore').disabled = names.length >= MAX_PEOPLE;
+  $('peopleNote').textContent = names.length === S.names.length
+    ? '加減人數，下面的名單和紅包會跟著增減。'
+    : `現在還是 ${S.names.length} 人，按下面的「套用並換新梯子」才會變成 ${names.length} 人。`;
 }
+/* Changes how many people play: both lists grow or shrink from the end, sample names before real ones.
+   What was taken out is kept, newest last, and goes back where it was when the number goes up again,
+   unless the lists were edited in between. */
+let cut = { names: [], prizes: [], text: '' };
+const listText = () => $('inNames').value + '\n\n' + $('inPrizes').value;
+function setPeople(want) {
+  if (cut.text !== listText()) cut = { names: [], prizes: [], text: '' };
+  const names = parseLines($('inNames').value), prizes = parseLines($('inPrizes').value);
+  const n = Number.isFinite(want) ? Math.min(MAX_PEOPLE, Math.max(2, Math.round(want))) : names.length;
+  while (names.length > n) {
+    let i = names.length - 1;
+    while (i >= 0 && !/^參加者 \d+$/.test(names[i])) i--;
+    if (i < 0) i = names.length - 1;
+    cut.names.push({ i, name: names.splice(i, 1)[0] });
+  }
+  while (names.length < n) {
+    const back = cut.names.pop();
+    if (back) names.splice(back.i, 0, back.name); else names.push(`參加者 ${names.length + 1}`);
+  }
+  while (prizes.length > n) cut.prizes.push(prizes.pop());
+  while (prizes.length < n) prizes.push(cut.prizes.length ? cut.prizes.pop() : prizes[prizes.length - 1] || '1000');
+  $('inNames').value = S.draftNames = names.join('\n');
+  $('inPrizes').value = S.draftPrizes = prizes.join('\n');
+  cut.text = listText();
+  $('inPeople').value = n;
+  $('setupError').textContent = '';
+  renderTally();
+  save();
+}
+const listed = () => parseLines($('inNames').value).length;
 
 function render(fields = false) {
   $('subtitle').textContent = `${N()} 人，爬到哪包拿哪包`;
@@ -1347,6 +1417,14 @@ $('inNames').addEventListener('input', ev => { S.draftNames = ev.target.value; r
 $('inPrizes').addEventListener('input', ev => { S.draftPrizes = ev.target.value; renderTally(); save(); });
 $('inSound').addEventListener('change', ev => { S.sound = ev.target.checked; save(); if (S.sound) tone(784, 0.12); });
 $('btnApply').addEventListener('click', applySetup);
+$('btnLess').addEventListener('click', () => setPeople(listed() - 1));
+$('btnMore').addEventListener('click', () => setPeople(listed() + 1));
+$('inPeople').addEventListener('change', ev => setPeople(ev.target.value === '' ? NaN : Number(ev.target.value)));
+$('inPeople').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.target.blur(); } });
+$('btnPeople').addEventListener('click', () => {
+  $('setup').open = true;
+  $('setup').scrollIntoView({ block: 'start', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+});
 if (self.ResizeObserver) new ResizeObserver(fitColumns).observe($('body'));
 else addEventListener('resize', fitColumns);
 
