@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>麻將賓果抽紅包</title>
-<meta name="claude:search" content="多人同樂的麻將賓果遊戲，用來決定誰先選紅包。每個人有一副九張麻將牌的牌卡，開局前可以自己挑牌、排位置，主持人按摸牌，畫面翻出一張牌並自動幫所有人圈牌，差一張會亮起聽牌，連成一線就賓果，馬上從紅包牆選一包並開獎；同一張牌讓好幾個人同時賓果時，他們並列同名次，在同一個畫面各選一包，再一起開紅包。米白底配橘金的淡色風格，牌面是筒子、條子、萬子的真實圖案，有音效、語音報牌與紙花，名單與紅包金額可以修改。也可稱為尾牙賓果、春酒遊戲、紅包賓果、mahjong bingo。">
+<meta name="claude:search" content="多人同樂的麻將賓果遊戲，用來決定誰先選紅包。每個人有一副九張麻將牌的牌卡，開局前可以自己挑牌、排位置，也可以每個人用自己的手機填姓名、排牌，再把牌卡文字傳給主持人貼進牌桌，主持人按摸牌，畫面翻出一張牌並自動幫所有人圈牌，差一張會亮起聽牌，連成一線就賓果，馬上從紅包牆選一包並開獎；同一張牌讓好幾個人同時賓果時，他們並列同名次，在同一個畫面各選一包，再一起開紅包。米白底配橘金的淡色風格，牌面是筒子、條子、萬子的真實圖案，有音效、語音報牌與紙花，名單與紅包金額可以修改。也可稱為尾牙賓果、春酒遊戲、紅包賓果、mahjong bingo。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
@@ -314,6 +314,61 @@ dialog.sheet[open] { display: grid; justify-items: center; align-items: safe cen
 }
 .ar-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center; }
 
+/* ---------- Arranging on your own phone ----------
+   .phone is the page a player opens on their phone (?phone=1): name, card, and a line of text to send to the host.
+   .ph is the host's sheet: the address to pass around, and a box to paste everyone's lines into. */
+body.is-phone .page { display: none; }
+.phone { min-height: 100vh; display: grid; justify-items: center; align-content: start; padding: 22px 14px 48px; }
+.ph-error, .ph-found.is-bad { color: #a8322d; font-weight: 500; }
+.ph-error:empty { display: none; }
+.ph-out {
+  display: grid; gap: 10px; justify-items: center; width: 100%;
+  padding: 16px 14px;
+  background: var(--sheet);
+  border-radius: 14px;
+  box-shadow: 0 0 0 2px var(--amber), 0 18px 26px -22px #4b362177;
+}
+.ph-out-title { font: 700 1.375rem/1.3 var(--font-display); }
+.ph-text {
+  width: 100%;
+  resize: vertical;
+  background: var(--sheet);
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: .9375rem;
+  line-height: 1.55;
+}
+.ph { display: grid; gap: 14px; width: min(100%, 640px); text-align: left; }
+.ph-title { font: 700 clamp(2rem, 7vw, 2.75rem)/1.2 var(--font-display); }
+.ph-steps { display: grid; gap: 14px; counter-reset: ph; }
+.ph-steps li { counter-increment: ph; display: grid; grid-template-columns: 2.1em minmax(0, 1fr); gap: 4px 8px; align-items: start; }
+.ph-steps li::before {
+  content: counter(ph);
+  grid-row: 1 / span 4;
+  width: 1.7em; height: 1.7em;
+  border-radius: 50%;
+  display: grid; place-items: center;
+  background: color-mix(in srgb, var(--amber) 30%, var(--sheet));
+  box-shadow: 0 0 0 1.5px var(--amber);
+  font: 700 1rem/1 var(--font-display);
+}
+.ph-steps li > * { grid-column: 2; }
+.ph-steps b { font: 700 1.1875rem/1.4 var(--font-display); }
+.ph-steps span { font-size: .9375rem; color: var(--muted); }
+.ph-steps .ph-url {
+  font: 500 .875rem/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  user-select: all;
+  background: var(--soft);
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+.ph-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+.ph-found { font-size: .9375rem; min-height: 1.6em; }
+
 .pk { position: relative; display: grid; gap: 18px; justify-items: center; text-align: center; width: min(100%, 900px); }
 .pk-shout { font: 700 clamp(3.5rem, 15vw, 7rem)/1 var(--font-display); color: var(--vermilion); letter-spacing: .08em; animation: shout .7s cubic-bezier(.2, 1.6, .4, 1); }
 .pk-who { font: 700 clamp(1.75rem, 6vw, 2.75rem)/1.2 var(--font-display); overflow-wrap: anywhere; }
@@ -536,6 +591,7 @@ dialog.sheet.is-big .rv-line { color: var(--vermilion); }
         <p class="draw-hint" id="drawHint"></p>
       </div>
       <div class="draw-actions">
+        <button type="button" class="btn btn-ghost" id="btnPhones">用手機排牌</button>
         <button type="button" class="btn btn-ghost" id="btnArrange">填姓名、排牌</button>
         <button type="button" class="btn btn-main" id="btnDraw">摸牌</button>
       </div>
@@ -590,6 +646,67 @@ dialog.sheet.is-big .rv-line { color: var(--vermilion); }
     </details>
   </aside>
 </div>
+
+<main class="phone" id="phone" hidden>
+  <div class="ar">
+    <p class="eyebrow">麻將賓果　用手機排牌</p>
+    <label class="ar-name">
+      <span>姓名</span>
+      <input type="text" id="phName" maxlength="20" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="輸入姓名">
+    </label>
+    <p class="ar-hint">先填姓名。再點牌卡上的一格，從下面挑一張牌放進去；挑到已經在牌卡上的牌，兩格會對調。</p>
+    <div class="ar-main">
+      <div class="ar-card" id="phCard"></div>
+      <div class="ar-pool" id="phPool"></div>
+    </div>
+    <div class="ar-actions">
+      <button type="button" class="btn btn-ghost" id="phRandom">隨機換一副</button>
+      <button type="button" class="btn btn-main" id="phSend">傳給主持人</button>
+    </div>
+    <p class="ph-error" id="phError" role="alert"></p>
+    <div class="ph-out" id="phOut" hidden>
+      <p class="ph-out-title">把這段文字傳給主持人</p>
+      <textarea class="ph-text" id="phCode" rows="3" readonly aria-label="我的牌卡文字"></textarea>
+      <div class="ar-actions">
+        <button type="button" class="btn btn-main" id="phShare" hidden>分享到群組</button>
+        <button type="button" class="btn btn-ghost" id="phCopy">複製文字</button>
+      </div>
+      <p class="ar-hint">貼到群組或直接傳給主持人就可以。之後想改牌，改完再傳一次，主持人會用最新的那張。</p>
+    </div>
+    <button type="button" class="btn btn-ghost btn-small" id="phBack" hidden>回主持人畫面</button>
+  </div>
+</main>
+
+<dialog class="sheet" id="phones" aria-labelledby="phTitle">
+  <div class="ph">
+    <p class="eyebrow">開局前</p>
+    <p class="ph-title" id="phTitle">用手機排牌</p>
+    <ol class="ph-steps">
+      <li>
+        <b>把網址傳到群組</b>
+        <span class="ph-url" id="phUrl"></span>
+        <span class="ph-row">
+          <button type="button" class="btn btn-ghost btn-small" id="phCopyUrl">複製網址</button>
+          <button type="button" class="btn btn-ghost btn-small" id="phTry">在這台試試手機畫面</button>
+        </span>
+      </li>
+      <li>
+        <b>每個人用手機開網址</b>
+        <span>填姓名、排好九張牌，按「傳給主持人」，把那段文字貼回群組。</span>
+      </li>
+      <li>
+        <b>主持人貼到下面</b>
+        <span>把群組裡的訊息整段複製過來，一次貼很多則也可以。沒傳的人會用隨機牌。</span>
+      </li>
+    </ol>
+    <textarea class="ph-text" id="phPaste" rows="5" spellcheck="false" autocomplete="off" aria-label="貼上大家傳來的牌卡文字" placeholder="貼上像「麻將牌卡[王小明|…]」的文字"></textarea>
+    <p class="ph-found" id="phFound" aria-live="polite"></p>
+    <div class="ar-actions">
+      <button type="button" class="btn btn-ghost" id="phClose">回牌桌</button>
+      <button type="button" class="btn btn-main" id="phImport" disabled>放進牌桌</button>
+    </div>
+  </div>
+</dialog>
 
 <dialog class="sheet" id="arrange" aria-labelledby="arStep">
   <div class="ar">
@@ -905,7 +1022,7 @@ function renderDraw() {
   $('drawName').textContent = last === undefined ? '摸第一張牌' : tileName(last);
   btn.disabled = false;
   btn.hidden = false;
-  $('btnArrange').hidden = S.drawn.length > 0 || S.finish.length > 0;
+  $('btnArrange').hidden = $('btnPhones').hidden = S.drawn.length > 0 || S.finish.length > 0;
   if (allDone()) {
     $('drawName').textContent = '紅包發完了';
     $('drawHint').textContent = '名次與紅包都在紀錄裡，可以複製後貼到群組。';
@@ -924,7 +1041,7 @@ function renderDraw() {
     const turn = S.names[un[S.drawn.length % un.length]];
     $('drawHint').textContent = S.drawn.length
       ? (lastSummary ? lastSummary + ' ' : '') + `下一張請 ${turn} 來摸。`
-      : '開局前按「填姓名、排牌」，每個人輪流輸入姓名、挑自己的牌（也可以直接點自己的牌卡）。排好了就摸第一張。';
+      : '開局前按「用手機排牌」，每個人用自己的手機填姓名、排牌；或按「填姓名、排牌」輪流在這裡排。排好了就摸第一張。';
     btn.textContent = '摸牌';
   }
   const ul = $('history');
@@ -1120,21 +1237,18 @@ function setArrangeName(text) {
   $('arNext').textContent = `換 ${S.names[(arrP + 1) % S.names.length]} 排`;
   save();
 }
-function renderArrange() {
-  const card = S.cards[arrP];
-  $('arStep').textContent = `填姓名、排牌　第 ${arrP + 1} 位，共 ${S.names.length} 位`;
-  const grid = $('arCard');
+/* The card editor, used by the host's sheet and by the phone page: the nine squares, and the 34 tiles to choose from. */
+function paintEditor(grid, pool, card, sel) {
   grid.textContent = '';
   card.forEach((t, i) => {
-    const b = el('button', 'ar-slot' + (i === arrSel ? ' is-sel' : ''));
+    const b = el('button', 'ar-slot' + (i === sel ? ' is-sel' : ''));
     b.type = 'button';
     b.dataset.i = i;
     b.setAttribute('aria-label', `第 ${i + 1} 格，${tileName(t)}`);
-    b.setAttribute('aria-pressed', String(i === arrSel));
+    b.setAttribute('aria-pressed', String(i === sel));
     b.append(tileEl(t));
     grid.append(b);
   });
-  const pool = $('arPool');
   pool.textContent = '';
   for (let t = 0; t < TILES; t++) {
     const at = card.indexOf(t);
@@ -1146,18 +1260,27 @@ function renderArrange() {
     b.append(tileEl(t));
     pool.append(b);
   }
+}
+function placeOn(card, sel, t) {      // puts tile t on square sel; returns the square to select next, or null if nothing changed
+  const at = card.indexOf(t);
+  if (at === sel) return null;
+  if (at >= 0) {                       // already on the card: the two squares trade places
+    [card[at], card[sel]] = [card[sel], card[at]];
+    return sel;
+  }
+  card[sel] = t;
+  return Math.min(CARD - 1, sel + 1);
+}
+function renderArrange() {
+  const card = S.cards[arrP];
+  $('arStep').textContent = `填姓名、排牌　第 ${arrP + 1} 位，共 ${S.names.length} 位`;
+  paintEditor($('arCard'), $('arPool'), card, arrSel);
   $('arNext').textContent = `換 ${S.names[(arrP + 1) % S.names.length]} 排`;
 }
 function placeTile(t) {
-  const card = S.cards[arrP];
-  const at = card.indexOf(t);
-  if (at === arrSel) return;
-  if (at >= 0) {                       // already on the card: the two squares trade places
-    [card[at], card[arrSel]] = [card[arrSel], card[at]];
-  } else {
-    card[arrSel] = t;
-    arrSel = Math.min(CARD - 1, arrSel + 1);
-  }
+  const next = placeOn(S.cards[arrP], arrSel, t);
+  if (next === null) return;
+  arrSel = next;
   clack();
   save();
   renderArrange();
@@ -1653,6 +1776,173 @@ $('inSound').addEventListener('change', ev => { S.sound = ev.target.checked; sav
 $('inVoice').addEventListener('change', ev => { S.voice = ev.target.checked; save(); if (S.voice) say('語音報牌'); });
 $('btnApply').addEventListener('click', applySetup);
 
+/* ---------- Arranging on your own phone ----------
+   There is no server: a phone cannot write to the host's table. So the phone page turns a name and a card into
+   one line of text, 麻將牌卡[name|nine tile numbers], the player sends it (a group chat will do), and the host
+   pastes everything received into a box. Any text around the lines is ignored. */
+const CODE_RE = /麻將牌卡\[([^\[\]|\n]{1,40})\|([\d,\s]{9,60})\]/g;
+const cleanName = t => t.replace(/[\[\]|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 20);
+const cardCode = (name, card) => `麻將牌卡[${name}|${card.join(',')}]`;
+const goodCard = c => Array.isArray(c) && c.length === CARD && new Set(c).size === CARD &&
+  c.every(t => Number.isInteger(t) && t >= 0 && t < TILES);
+function readCodes(text) {           // -> { cards: [{ name, card }], bad }; a name sent twice keeps its last card
+  const byName = new Map();
+  let bad = 0;
+  for (const m of text.matchAll(CODE_RE)) {
+    const name = cleanName(m[1]);
+    const parts = m[2].split(',').map(x => x.trim());
+    const card = parts.every(x => /^\d{1,2}$/.test(x)) ? parts.map(Number) : null;
+    if (name && goodCard(card)) { byName.delete(name); byName.set(name, card); } else bad++;
+  }
+  return { cards: [...byName].map(([name, card]) => ({ name, card })), bad };
+}
+function copyText(text, btn, box) {  // box: a textarea already holding the text, selected when the clipboard is closed to us
+  const fallback = () => { if (box) { box.focus(); box.select(); } flash(btn, box ? '請長按選取後複製' : '請長按網址複製'); };
+  try { navigator.clipboard.writeText(text).then(() => flash(btn, '已複製'), fallback); } catch { fallback(); }
+}
+
+/* The phone page */
+const PKEY = 'mahjong-bingo-phone-v1';
+const PHONE_URL = (/^https?:$/.test(location.protocol) && /\.github\.io$/.test(location.hostname)
+  ? location.origin + location.pathname
+  : 'https://yaohsiang-ux.github.io/ltc-course-search/games/mahjong-bingo/') + '?phone=1';
+let P = null, pSel = 0;
+function loadPhone() {
+  try {
+    const d = JSON.parse(localStorage.getItem(PKEY));
+    if (d && typeof d.name === 'string' && goodCard(d.card)) return { name: cleanName(d.name), card: d.card };
+  } catch { /* storage may be unavailable */ }
+  return { name: '', card: shuffled(TILES).slice(0, CARD) };
+}
+function phoneChanged() {            // the line of text is only good for the card it was made from
+  $('phOut').hidden = true;
+  $('phError').textContent = '';
+  try { localStorage.setItem(PKEY, JSON.stringify(P)); } catch { /* storage may be unavailable */ }
+}
+const renderPhone = () => paintEditor($('phCard'), $('phPool'), P.card, pSel);
+function enterPhone(byUrl) {
+  P = P || loadPhone();
+  pSel = 0;
+  document.body.classList.add('is-phone');
+  $('phone').hidden = false;
+  $('phBack').hidden = byUrl;
+  $('phName').value = P.name;
+  $('phOut').hidden = true;
+  $('phError').textContent = '';
+  renderPhone();
+  scrollTo(0, 0);
+}
+function leavePhone() {
+  document.body.classList.remove('is-phone');
+  $('phone').hidden = true;
+  scrollTo(0, 0);
+}
+$('phName').addEventListener('input', ev => { P.name = cleanName(ev.target.value); phoneChanged(); });
+$('phName').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.target.blur(); } });
+$('phCard').addEventListener('click', ev => {
+  const b = ev.target.closest('.ar-slot');
+  if (!b) return;
+  pSel = Number(b.dataset.i);
+  renderPhone();
+});
+$('phPool').addEventListener('click', ev => {
+  const b = ev.target.closest('.ar-tile');
+  if (!b) return;
+  const next = placeOn(P.card, pSel, Number(b.dataset.t));
+  if (next === null) return;
+  pSel = next;
+  clack();
+  phoneChanged();
+  renderPhone();
+});
+$('phRandom').addEventListener('click', () => {
+  P.card = shuffled(TILES).slice(0, CARD);
+  pSel = 0;
+  clack();
+  phoneChanged();
+  renderPhone();
+});
+$('phSend').addEventListener('click', () => {
+  const name = cleanName($('phName').value);
+  if (!name) {
+    $('phOut').hidden = true;
+    $('phError').textContent = '先填姓名，主持人才知道這張牌卡是誰的。';
+    $('phName').focus();
+    return;
+  }
+  P.name = name;
+  phoneChanged();
+  $('phCode').value = cardCode(name, P.card);
+  $('phShare').hidden = typeof navigator.share !== 'function';
+  $('phOut').hidden = false;
+  $('phOut').scrollIntoView({ block: 'center', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+});
+$('phShare').addEventListener('click', () => {
+  try { navigator.share({ text: $('phCode').value }).catch(() => {}); } catch { copyText($('phCode').value, $('phCopy'), $('phCode')); }
+});
+$('phCopy').addEventListener('click', () => copyText($('phCode').value, $('phCopy'), $('phCode')));
+$('phBack').addEventListener('click', leavePhone);
+
+/* The host's sheet */
+const canImport = () => !S.drawn.length && !S.finish.length;
+function planImport(found) {         // where each pasted card goes: the player of that name, else the next numbered stand-in
+  const taken = new Set(), placed = [], rest = [], left = [];
+  found.forEach(c => {
+    const p = S.names.findIndex((n, i) => n === c.name && !taken.has(i));
+    if (p >= 0) { taken.add(p); placed.push({ p, c }); } else rest.push(c);
+  });
+  rest.forEach(c => {
+    const p = S.names.findIndex((n, i) => n === standIn(i) && !taken.has(i));
+    if (p >= 0) { taken.add(p); placed.push({ p, c }); } else left.push(c);
+  });
+  return { placed, left };
+}
+function previewImport() {
+  const out = $('phFound'), text = $('phPaste').value;
+  const { cards, bad } = readCodes(text);
+  const { placed, left } = planImport(cards);
+  $('phImport').disabled = !placed.length || !canImport();
+  out.classList.toggle('is-bad', !placed.length && !!text.trim());
+  if (!text.trim()) { out.textContent = ''; return; }
+  if (!cards.length) { out.textContent = '沒找到牌卡文字。請確認貼的是「麻將牌卡[姓名|…]」那一段。'; return; }
+  out.textContent = `找到 ${cards.length} 張：${cards.map(c => c.name).join('、')}。` +
+    (left.length ? `名單滿了，${left.map(c => c.name).join('、')} 放不進去；請先到「改名單與紅包金額」加人和紅包。` : '') +
+    (bad ? `另有 ${bad} 段格式不對，已略過。` : '');
+}
+function openPhones() {
+  if (!canImport() || busy) return;
+  $('phUrl').textContent = PHONE_URL;
+  previewImport();
+  const dlg = $('phones');
+  try { if (!dlg.open) dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
+}
+function closePhones() {
+  const dlg = $('phones');
+  try { dlg.close(); } catch { dlg.removeAttribute('open'); }
+}
+$('btnPhones').addEventListener('click', openPhones);
+$('phClose').addEventListener('click', closePhones);
+$('phones').addEventListener('cancel', ev => { ev.preventDefault(); closePhones(); });
+$('phCopyUrl').addEventListener('click', () => copyText(PHONE_URL, $('phCopyUrl'), null));
+$('phTry').addEventListener('click', () => { closePhones(); enterPhone(false); });
+$('phPaste').addEventListener('input', previewImport);
+$('phImport').addEventListener('click', () => {
+  if (!canImport()) return;
+  const { placed } = planImport(readCodes($('phPaste').value).cards);
+  if (!placed.length) return;
+  placed.forEach(({ p, c }) => { S.names[p] = c.name; S.cards[p] = c.card.slice(); });
+  S.draftNames = S.names.join('\n');
+  save();
+  render({ fields: true });
+  $('phPaste').value = '';
+  $('phImport').disabled = true;
+  const waiting = S.names.filter((n, i) => n === standIn(i)).length;
+  $('phFound').classList.remove('is-bad');
+  $('phFound').textContent = `已放進 ${placed.length} 張：${placed.map(x => x.c.name).join('、')}。` +
+    (waiting ? `還有 ${waiting} 位沒傳，先用隨機牌。` : '');
+  clack();
+});
+
 /* ---------- Boot ---------- */
 S = load() || fresh(DEFAULT_NAMES, DEFAULT_PRIZES);
 render({ fields: true });
@@ -1662,6 +1952,7 @@ if (hot) {
   if (hot.snapshot) hot.snapshot(() => S);
   if (hot.ready) hot.ready(restore); else restore(hot.data);
 }
+if (new URLSearchParams(location.search).has('phone') || location.hash === '#phone') enterPhone(true);
 })();
 </script>
 </body>
