@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>麻將賓果抽紅包</title>
-<meta name="claude:search" content="多人同樂的麻將賓果遊戲，用來決定誰先選紅包。每個人有一副九張麻將牌的牌卡，開局前可以自己挑牌、排位置，也可以每個人用自己的手機填姓名、排牌，再把牌卡文字傳給主持人貼進牌桌，主持人按摸牌，畫面翻出一張牌並自動幫所有人圈牌，差一張會亮起聽牌，連成一線就賓果，馬上從紅包牆選一包並開獎；同一張牌讓好幾個人同時賓果時，他們並列同名次，在同一個畫面各選一包，再一起開紅包。米白底配橘金的淡色風格，牌面是筒子、條子、萬子的真實圖案，有音效、語音報牌與紙花，名單與紅包金額可以修改。也可稱為尾牙賓果、春酒遊戲、紅包賓果、mahjong bingo。">
+<meta name="claude:search" content="多人同樂的麻將賓果遊戲，用來決定誰先選紅包。每個人有一副九張麻將牌的牌卡，開局前可以自己挑牌、排位置，也可以每個人用自己的手機填姓名、排牌，按一下就傳到主持人的牌桌，主持人按摸牌，畫面翻出一張牌並自動幫所有人圈牌，差一張會亮起聽牌，連成一線就賓果，馬上從紅包牆選一包並開獎；同一張牌讓好幾個人同時賓果時，他們並列同名次，在同一個畫面各選一包，再一起開紅包。米白底配橘金的淡色風格，牌面是筒子、條子、萬子的真實圖案，有音效、語音報牌與紙花，名單與紅包金額可以修改。也可稱為尾牙賓果、春酒遊戲、紅包賓果、mahjong bingo。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
@@ -381,6 +381,12 @@ body.is-phone .page { display: none; }
   border-radius: 8px;
   padding: 6px 10px;
 }
+.ph-code { font-size: .875rem; color: var(--muted); }
+.net-line { font-size: .9375rem; font-weight: 500; overflow-wrap: anywhere; }
+.net-line:empty { display: none; }
+.net-line.is-bad { color: #a8322d; }
+.ph-backup summary { cursor: pointer; font-size: .9375rem; color: var(--muted); }
+.ph-backup > * + * { margin-top: 10px; }
 .ph-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
 .ph-found { font-size: .9375rem; min-height: 1.6em; }
 
@@ -605,6 +611,7 @@ dialog.sheet.is-big .rv-line { color: var(--vermilion); }
         <p class="eyebrow" id="drawLabel">還沒開始</p>
         <p class="draw-name" id="drawName" aria-live="polite">摸第一張牌</p>
         <p class="draw-hint" id="drawHint"></p>
+        <p class="net-line" id="netLine" aria-live="polite"></p>
       </div>
       <div class="draw-actions">
         <button type="button" class="btn btn-ghost" id="btnPhones">用手機排牌</button>
@@ -673,10 +680,10 @@ dialog.sheet.is-big .rv-line { color: var(--vermilion); }
 
 <main class="phone" id="phone" hidden>
   <div class="ar">
-    <p class="eyebrow">麻將賓果　用手機排牌</p>
+    <p class="eyebrow">麻將賓果　用手機排牌<span id="phRoom"></span></p>
     <label class="ar-name">
       <span>姓名</span>
-      <input type="text" id="phName" maxlength="20" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="輸入姓名">
+      <input type="text" id="phName" maxlength="20" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="輸入姓名或暱稱">
     </label>
     <p class="ar-hint">先填姓名。再點牌卡上的一格，從下面挑一張牌放進去；挑到已經在牌卡上的牌，兩格會對調。</p>
     <div class="ar-main">
@@ -688,8 +695,13 @@ dialog.sheet.is-big .rv-line { color: var(--vermilion); }
       <button type="button" class="btn btn-main" id="phSend">傳給主持人</button>
     </div>
     <p class="ph-error" id="phError" role="alert"></p>
+    <div class="ph-out" id="phSent" role="status" hidden>
+      <p class="ph-out-title" id="phSentTitle">已經傳給主持人了</p>
+      <p class="ar-hint">主持人畫面會自動出現你的牌，不用再貼文字。想改牌，改完再按一次「傳給主持人」；開始摸牌後就不能改了。</p>
+      <button type="button" class="btn btn-ghost btn-small" id="phAnother">再幫另一個人排</button>
+    </div>
     <div class="ph-out" id="phOut" hidden>
-      <p class="ph-out-title">把這段文字傳給主持人</p>
+      <p class="ph-out-title" id="phOutTitle">把這段文字傳給主持人</p>
       <textarea class="ph-text" id="phCode" rows="3" readonly aria-label="我的牌卡文字"></textarea>
       <div class="ar-actions">
         <button type="button" class="btn btn-main" id="phShare" hidden>分享到群組</button>
@@ -716,18 +728,22 @@ dialog.sheet.is-big .rv-line { color: var(--vermilion); }
       </li>
       <li>
         <b>每個人用手機開網址</b>
-        <span>填姓名、排好九張牌，按「傳給主持人」，把那段文字貼回群組。</span>
+        <span>填姓名、排好九張牌，按「傳給主持人」。</span>
       </li>
       <li>
-        <b>主持人貼到下面</b>
-        <span>把群組裡的訊息整段複製過來，一次貼很多則也可以。沒傳的人會用隨機牌。</span>
+        <b>牌卡會自動出現在牌桌</b>
+        <span>不用複製貼上。沒傳的人會用隨機牌。</span>
       </li>
     </ol>
-    <textarea class="ph-text" id="phPaste" rows="5" spellcheck="false" autocomplete="off" aria-label="貼上大家傳來的牌卡文字" placeholder="貼上像「麻將牌卡[王小明|…]」的文字"></textarea>
-    <p class="ph-found" id="phFound" aria-live="polite"></p>
+    <p class="net-line" id="netBox" aria-live="polite"></p>
+    <details class="ph-backup" id="phBackup">
+      <summary>收不到的時候：改用貼上的方式</summary>
+      <textarea class="ph-text" id="phPaste" rows="4" spellcheck="false" autocomplete="off" aria-label="貼上大家傳來的牌卡文字" placeholder="貼上像「麻將牌卡[王小明|…]」的文字，一次貼很多則也可以"></textarea>
+      <p class="ph-found" id="phFound" aria-live="polite"></p>
+      <button type="button" class="btn btn-main btn-small" id="phImport" disabled>放進牌桌</button>
+    </details>
     <div class="ar-actions">
-      <button type="button" class="btn btn-ghost" id="phClose">回牌桌</button>
-      <button type="button" class="btn btn-main" id="phImport" disabled>放進牌桌</button>
+      <button type="button" class="btn btn-main" id="phClose">回牌桌</button>
     </div>
   </div>
 </dialog>
@@ -929,7 +945,7 @@ function fresh(names, prizes, keep = {}) {
     cards: names.map(() => shuffled(TILES).slice(0, CARD)),
     drawn: [], finish: [], queue: [], picks: [],
     sound: keep.sound !== false, voice: keep.voice !== false, byRank: keep.byRank !== false,
-    draftNames: names.join('\n'), draftPrizes: prizes.join('\n'), size: names.length,
+    draftNames: names.join('\n'), draftPrizes: prizes.join('\n'), size: names.length, inbox: [],
   };
 }
 function valid(s) {
@@ -1105,7 +1121,7 @@ function renderCards(newTile) {
     let tag;
     if (open) {
       c.classList.add('can-edit');
-      tag = el('button', 'card-badge', '自己排');
+      tag = el('button', 'card-badge', (S.inbox || []).some(x => x.done && x.p === p) ? '手機已傳' : '自己排');
       tag.type = 'button';
       tag.setAttribute('aria-label', `${S.names[p]} 自己排牌`);
     } else tag = el('span', 'card-badge', badge);
@@ -1234,10 +1250,10 @@ function renderTally() {
 /* Changes how many people play: both lists grow or shrink from the end, sample names before real ones.
    What was taken out is kept, newest last, and goes back where it was when the number goes up again,
    unless the lists were edited in between. */
-let cut = { names: [], prizes: [], text: '' };
-const listText = () => $('inNames').value + '\n\n' + $('inPrizes').value;
+let cut = { names: [], prizes: [], nameText: '', prizeText: '' };
 function setPeople(want) {
-  if (cut.text !== listText()) cut = { names: [], prizes: [], text: '' };
+  if (cut.nameText !== $('inNames').value) cut.names = [];
+  if (cut.prizeText !== $('inPrizes').value) cut.prizes = [];
   const names = parseLines($('inNames').value), prizes = parseLines($('inPrizes').value);
   const n = Number.isFinite(want) ? Math.min(MAX_PEOPLE, Math.max(2, Math.round(want))) : names.length;
   while (names.length > n) {
@@ -1254,7 +1270,8 @@ function setPeople(want) {
   while (prizes.length < n) prizes.push(cut.prizes.length ? cut.prizes.pop() : prizes[prizes.length - 1] || '1000');
   $('inNames').value = S.draftNames = names.join('\n');
   $('inPrizes').value = S.draftPrizes = prizes.join('\n');
-  cut.text = listText();
+  cut.nameText = $('inNames').value;
+  cut.prizeText = $('inPrizes').value;
   $('inPeople').value = n;
   $('setupError').textContent = '';
   renderTally();
@@ -1266,6 +1283,7 @@ function render(opts = {}) {
   if (S.queue.length < 2) { teamSel.clear(); teamCur = null; }
   $('subtitle').textContent = `${S.names.length} 人，連成一線就選紅包`;
   renderDraw();
+  renderNet();
   renderCards(opts.newTile);
   renderLog();
   renderRemaining();
@@ -1364,6 +1382,7 @@ function closeArrange() {
   arrP = null;
   save();
   render();
+  applyInbox();
 }
 
 /* ---------- Drawing a tile ---------- */
@@ -1768,9 +1787,12 @@ function applySetup() {
   err.textContent = '';
   const go = () => {
     lastSummary = '';
+    const inbox = (S.inbox || []).map(x => ({ ...x, done: false }));
     S = fresh(names, prizes, S);
+    S.inbox = inbox;
     save();
     render({ fields: true });
+    applyInbox();
     $('setup').open = false;
     $('btnDraw').scrollIntoView({ block: 'center', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
   };
@@ -1851,9 +1873,12 @@ $('btnCopy').addEventListener('click', () => {
 $('btnAgain').addEventListener('click', () => {
   const go = () => {
     lastSummary = '';
+    const later = (S.inbox || []).filter(x => !x.done);      // cards that arrived after the first tile are for this round
     S = fresh(S.names, S.prizes, S);
+    S.inbox = later;
     save();
     render({ fields: true });
+    applyInbox();
   };
   if (S.drawn.length) confirmTwice($('btnAgain'), '再按一次，清空這一局', go);
   else { go(); flash($('btnAgain'), '已重新發牌'); }
@@ -1875,9 +1900,11 @@ $('btnPeople').addEventListener('click', () => {
 });
 
 /* ---------- Arranging on your own phone ----------
-   There is no server: a phone cannot write to the host's table. So the phone page turns a name and a card into
-   one line of text, 麻將牌卡[name|nine tile numbers], the player sends it (a group chat will do), and the host
-   pastes everything received into a box. Any text around the lines is ignored. */
+   The page has no server of its own. Phones and the host's table meet on public MQTT brokers, under a room code
+   nobody can guess. The phone encrypts { name, card } with a key made from that code, so a broker carries bytes it
+   cannot read, and asks it to keep the latest card, so a host page opened later still gets it.
+   When the relay cannot be reached, the phone shows one line of text, 麻將牌卡[name|nine tile numbers], and the host
+   pastes what people send into a box. Any text around the lines is ignored. */
 const CODE_RE = /麻將牌卡\[([^\[\]|\n]{1,40})\|([\d,\s]{9,60})\]/g;
 const cleanName = t => t.replace(/[\[\]|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 20);
 const cardCode = (name, card) => `麻將牌卡[${name}|${card.join(',')}]`;
@@ -1904,6 +1931,165 @@ const PKEY = 'mahjong-bingo-phone-v1';
 const PHONE_URL = (/^https?:$/.test(location.protocol) && /\.github\.io$/.test(location.hostname)
   ? location.origin + location.pathname
   : 'https://yaohsiang-ux.github.io/ltc-course-search/games/mahjong-bingo/') + '?phone=1';
+const RKEY = 'mahjong-bingo-room-v1', IDKEY = 'mahjong-bingo-phone-id';
+const QUERY = new URLSearchParams(location.search);
+const roomOf = r => (/^[a-z0-9]{10,40}$/.test(r || '') ? r : null);
+const urlRoom = roomOf(QUERY.get('r'));
+const randomCode = n => Array.from({ length: n }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[randInt(31)]).join('');
+const phoneUrl = () => `${PHONE_URL}&r=${net.room}`;
+const net = { room: null, at: {}, state: 'off' };        // the host's room, when each phone last sent, and the connection
+
+/* A very small MQTT 3.1.1 client over WebSocket: connect, subscribe, publish and wait for the receipt */
+const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+const utf8 = new TextEncoder();
+const field = s => { const b = utf8.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
+function packet(head, body) {
+  const size = [];
+  let n = body.length;
+  do { size.push((n % 128) | (n > 127 ? 128 : 0)); n = Math.floor(n / 128); } while (n);
+  return new Uint8Array([head, ...size, ...body]);
+}
+function broker(url, on) {           // on = { up, message, receipt, down }
+  let buf = new Uint8Array(0), ping = 0, gone = false;
+  const ws = new WebSocket(url, 'mqtt');
+  ws.binaryType = 'arraybuffer';
+  const down = () => { if (gone) return; gone = true; clearInterval(ping); try { ws.close(); } catch { /* already closed */ } on.down(); };
+  ws.onopen = () => ws.send(packet(0x10, [...field('MQTT'), 4, 2, 0, 60, ...field('mjb' + randomCode(16))]));
+  ws.onclose = ws.onerror = down;
+  ws.onmessage = ev => {
+    const more = new Uint8Array(ev.data), all = new Uint8Array(buf.length + more.length);
+    all.set(buf); all.set(more, buf.length); buf = all;
+    for (;;) {
+      let at = 1, len = 0, mul = 1, byte = 128;
+      while (byte & 128) { if (at >= buf.length || at > 4) return; byte = buf[at++]; len += (byte & 127) * mul; mul *= 128; }
+      if (buf.length < at + len) return;
+      const head = buf[0], body = buf.slice(at, at + len);
+      buf = buf.slice(at + len);
+      const kind = head >> 4;
+      if (kind === 2) {
+        if (body[1] !== 0) { down(); return; }
+        ping = setInterval(() => { try { ws.send(new Uint8Array([0xC0, 0])); } catch { down(); } }, 25000);
+        on.up(link);
+      } else if (kind === 3) {
+        const skip = 2 + body[0] * 256 + body[1] + ((head >> 1) & 3 ? 2 : 0);
+        if (on.message) on.message(body.slice(skip));
+      } else if (kind === 4 && on.receipt) on.receipt();
+    }
+  };
+  const link = {
+    subscribe: topic => ws.send(packet(0x82, [0, 1, ...field(topic), 0])),
+    publish: (topic, bytes) => ws.send(packet(0x33, [...field(topic), 0, 2, ...bytes])),      // receipt asked, latest one kept
+    close: () => { gone = true; clearInterval(ping); try { ws.close(); } catch { /* already closed */ } },
+  };
+  return link;
+}
+const digest = async s => new Uint8Array(await crypto.subtle.digest('SHA-256', utf8.encode(s)));
+const roomTopic = async room => 'mjb/' + [...await digest('topic ' + room)].slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('');
+const roomKey = async room => crypto.subtle.importKey('raw', await digest('key ' + room), 'AES-GCM', false, ['encrypt', 'decrypt']);
+async function seal(room, data) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const body = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await roomKey(room), utf8.encode(JSON.stringify(data))));
+  return new Uint8Array([...iv, ...body]);
+}
+async function unseal(room, bytes) {
+  const body = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, await roomKey(room), bytes.slice(12));
+  return JSON.parse(new TextDecoder().decode(body));
+}
+
+/* The host's side: listen on every broker, keep each phone's newest card, and put it on the table while cards can still change */
+function saveNet() { try { localStorage.setItem(RKEY, JSON.stringify({ room: net.room, at: net.at })); } catch { /* storage may be unavailable */ } }
+function openRoom() {
+  let kept = null;
+  try { kept = JSON.parse(localStorage.getItem(RKEY)); } catch { /* storage may be unavailable */ }
+  const had = roomOf(kept && kept.room);
+  net.room = urlRoom || had || randomCode(16);
+  net.at = had === net.room && kept.at && typeof kept.at === 'object' ? kept.at : {};
+  saveNet();
+  net.links = BROKERS.map(() => ({ up: false, link: null, timer: 0, misses: 0 }));
+  net.links.forEach((_, i) => listen(i));
+}
+function setNet() {
+  net.state = net.links.some(x => x.up) ? 'on' : net.links.every(x => x.misses > 0) ? 'off' : 'wait';
+  renderNet();
+}
+async function listen(i) {
+  const me = net.links[i], room = net.room;
+  clearTimeout(me.timer);
+  if (me.link) me.link.close();
+  me.link = null;
+  me.up = false;
+  const retry = () => { me.up = false; me.misses++; setNet(); clearTimeout(me.timer); me.timer = setTimeout(() => listen(i), Math.min(2000 * me.misses, 15000)); };
+  try {
+    const topic = await roomTopic(room);
+    me.link = broker(BROKERS[i], {
+      up: link => { link.subscribe(topic + '/+'); me.up = true; me.misses = 0; setNet(); },
+      message: async bytes => { try { gotMessage(await unseal(room, bytes)); } catch { /* not ours */ } },
+      down: retry,
+    });
+  } catch { retry(); }
+}
+function gotMessage(d) {
+  if (!d || d.t !== 'card' || typeof d.id !== 'string' || !Number.isFinite(d.at) || !(d.at > (net.at[d.id] || 0))) return;
+  net.at[d.id] = d.at;
+  saveNet();
+  receiveCard(d);
+}
+function wake() { if (net.links && !document.hidden) net.links.forEach((x, i) => { if (!x.up) { x.misses = Math.min(x.misses, 1); listen(i); } }); }
+
+const isStandIn = n => /^參加者 \d+$/.test(n);
+function receiveCard(d) {
+  const name = cleanName(String(d.name || '')), id = String(d.id || '').slice(0, 40);
+  if (!name || !id || !goodCard(d.card)) return;
+  const old = S.inbox || (S.inbox = []);
+  const mine = old.find(x => x.id === id && x.done);
+  S.inbox = old.filter(x => x.id !== id && x.name !== name);
+  S.inbox.push({ id, name, card: d.card.slice(), done: false, p: mine ? mine.p : null, was: mine ? mine.name : null });
+  save();
+  applyInbox();
+}
+function applyInbox() {              // a card goes to the seat it had, else the seat of that name, else a free numbered seat
+  if (!S.inbox || !S.inbox.some(x => !x.done)) { renderNet(); return; }
+  if (!canImport() || busy || arrP !== null) { renderNet(); return; }
+  let placed = 0;
+  S.inbox.filter(x => !x.done).forEach(x => {
+    let p = x.was !== null && S.names[x.p] === x.was ? x.p : -1;
+    if (p < 0) p = S.names.indexOf(x.name);
+    if (p < 0) p = S.names.findIndex(isStandIn);
+    if (p < 0) return;               // the table is full: it waits until someone is added
+    const before = S.names[p];
+    const lines = parseLines($('inNames').value);          // the list may be half edited: swap one name, keep the rest
+    if (!lines.includes(x.name)) {
+      let i = lines.indexOf(before);
+      if (i < 0) i = lines.findIndex(isStandIn);
+      if (i >= 0) lines[i] = x.name;
+    }
+    if (document.activeElement !== $('inNames')) { $('inNames').value = lines.join('\n'); S.draftNames = $('inNames').value; }
+    S.names[p] = x.name;
+    S.cards[p] = x.card.slice();
+    x.done = true;
+    x.p = p;
+    x.was = x.name;
+    placed++;
+  });
+  save();
+  if (placed) { renderTally(); render(); clack(); } else renderNet();
+}
+function renderNet() {
+  const line = $('netLine'), box = $('netBox');
+  const got = (S.inbox || []).filter(x => x.done), wait = (S.inbox || []).filter(x => !x.done);
+  const open = canImport();
+  let text = '', bad = false;
+  if (got.length) text = `手機牌卡收到 ${got.length} / ${S.names.length} 位：${got.map(x => x.name).join('、')}。`;
+  if (open && wait.length && arrP === null && !busy) {
+    text += `名單滿了，${wait.map(x => x.name).join('、')} 放不進去，請按「改人數與金額」加人再套用。`;
+    bad = true;
+  }
+  if (net.state === 'off') { text += '連不上網路，暫時收不到手機牌卡，會自動再試。'; bad = true; }
+  line.textContent = open && (got.length || bad) ? text : '';
+  line.classList.toggle('is-bad', bad);
+  box.textContent = text || (net.state === 'on' ? '已連線，等大家傳牌卡。' : '連線中…');
+  box.classList.toggle('is-bad', bad);
+}
 let P = null, pSel = 0;
 function loadPhone() {
   try {
@@ -1912,8 +2098,8 @@ function loadPhone() {
   } catch { /* storage may be unavailable */ }
   return { name: '', card: shuffled(TILES).slice(0, CARD) };
 }
-function phoneChanged() {            // the line of text is only good for the card it was made from
-  $('phOut').hidden = true;
+function phoneChanged() {            // what was sent, or the line of text, is only good for the card it was made from
+  $('phOut').hidden = $('phSent').hidden = true;
   $('phError').textContent = '';
   try { localStorage.setItem(PKEY, JSON.stringify(P)); } catch { /* storage may be unavailable */ }
 }
@@ -1925,8 +2111,10 @@ function enterPhone(byUrl) {
   $('phone').hidden = false;
   $('phBack').hidden = byUrl;
   $('phName').value = P.name;
-  $('phOut').hidden = true;
+  $('phOut').hidden = $('phSent').hidden = true;
   $('phError').textContent = '';
+  const room = urlRoom || net.room;
+  $('phRoom').textContent = room ? `　牌桌 ${room.slice(-4)}` : '';
   renderPhone();
   scrollTo(0, 0);
 }
@@ -1960,20 +2148,68 @@ $('phRandom').addEventListener('click', () => {
   phoneChanged();
   renderPhone();
 });
-$('phSend').addEventListener('click', () => {
+let phId = null;
+function phoneId(renew) {
+  try { if (!renew) phId = phId || localStorage.getItem(IDKEY); } catch { /* storage may be unavailable */ }
+  if (renew || !phId) phId = randomCode(16);
+  try { localStorage.setItem(IDKEY, phId); } catch { /* storage may be unavailable */ }
+  return phId;
+}
+async function postCard(room, name, card) {              // resolves once one broker has confirmed it; the other gets it too
+  const id = phoneId();
+  const topic = `${await roomTopic(room)}/${id}`;
+  const bytes = await seal(room, { t: 'card', id, at: Date.now(), name, card });
+  await Promise.any(BROKERS.map(url => new Promise((done, fail) => {
+    let link = null;
+    const end = (fn, x) => { clearTimeout(timer); if (link) link.close(); fn(x); };
+    const timer = setTimeout(() => end(fail, new Error('timeout')), 9000);
+    try {
+      link = broker(url, { up: l => l.publish(topic, bytes), receipt: () => end(done), down: () => end(fail, new Error('closed')) });
+    } catch (e) { end(fail, e); }
+  })));
+}
+function showCode(name, title) {
+  $('phOutTitle').textContent = title;
+  $('phCode').value = cardCode(name, P.card);
+  $('phShare').hidden = typeof navigator.share !== 'function';
+  $('phOut').hidden = false;
+  $('phOut').scrollIntoView({ block: 'center', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+}
+$('phSend').addEventListener('click', async () => {
+  const btn = $('phSend');
   const name = cleanName($('phName').value);
   if (!name) {
-    $('phOut').hidden = true;
+    $('phOut').hidden = $('phSent').hidden = true;
     $('phError').textContent = '先填姓名，主持人才知道這張牌卡是誰的。';
     $('phName').focus();
     return;
   }
   P.name = name;
   phoneChanged();
-  $('phCode').value = cardCode(name, P.card);
-  $('phShare').hidden = typeof navigator.share !== 'function';
-  $('phOut').hidden = false;
-  $('phOut').scrollIntoView({ block: 'center', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+  const room = urlRoom || net.room;
+  if (!room) { showCode(name, '這個網址不能自動傳，請跟主持人要新的網址，或把這段文字傳給主持人'); return; }
+  const sent = JSON.stringify([name, P.card]);
+  btn.disabled = true;
+  btn.textContent = '傳送中…';
+  let ok = true;
+  try { await postCard(room, name, P.card.slice()); } catch { ok = false; }
+  btn.disabled = false;
+  btn.textContent = '傳給主持人';
+  if (!ok) { showCode(name, '網路送不出去。請再按一次，或把這段文字傳給主持人'); return; }
+  if (sent !== JSON.stringify([P.name, P.card])) { $('phError').textContent = '剛剛又改了牌，請再按一次「傳給主持人」。'; return; }
+  $('phSentTitle').textContent = `${name} 的牌已經傳給主持人了`;
+  $('phSent').hidden = false;
+  $('phSent').scrollIntoView({ block: 'center', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+});
+$('phAnother').addEventListener('click', () => {
+  phoneId(true);
+  P = { name: '', card: shuffled(TILES).slice(0, CARD) };
+  pSel = 0;
+  $('phName').value = '';
+  phoneChanged();
+  renderPhone();
+  scrollTo(0, 0);
+  $('phName').focus();
 });
 $('phShare').addEventListener('click', () => {
   try { navigator.share({ text: $('phCode').value }).catch(() => {}); } catch { copyText($('phCode').value, $('phCopy'), $('phCode')); }
@@ -2009,7 +2245,8 @@ function previewImport() {
 }
 function openPhones() {
   if (!canImport() || busy) return;
-  $('phUrl').textContent = PHONE_URL;
+  $('phUrl').textContent = phoneUrl();
+  renderNet();
   previewImport();
   const dlg = $('phones');
   try { if (!dlg.open) dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
@@ -2021,7 +2258,7 @@ function closePhones() {
 $('btnPhones').addEventListener('click', openPhones);
 $('phClose').addEventListener('click', closePhones);
 $('phones').addEventListener('cancel', ev => { ev.preventDefault(); closePhones(); });
-$('phCopyUrl').addEventListener('click', () => copyText(PHONE_URL, $('phCopyUrl'), null));
+$('phCopyUrl').addEventListener('click', () => copyText(phoneUrl(), $('phCopyUrl'), null));
 $('phTry').addEventListener('click', () => { closePhones(); enterPhone(false); });
 $('phPaste').addEventListener('input', previewImport);
 $('phImport').addEventListener('click', () => {
@@ -2050,7 +2287,13 @@ if (hot) {
   if (hot.snapshot) hot.snapshot(() => S);
   if (hot.ready) hot.ready(restore); else restore(hot.data);
 }
-if (new URLSearchParams(location.search).has('phone') || location.hash === '#phone') enterPhone(true);
+if (QUERY.has('phone') || location.hash === '#phone') enterPhone(true);
+else {
+  openRoom();
+  applyInbox();
+  document.addEventListener('visibilitychange', wake);
+  addEventListener('online', wake);
+}
 })();
 </script>
 </body>
