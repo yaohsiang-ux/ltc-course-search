@@ -663,6 +663,7 @@ dialog.sheet.is-big .rv-line { color: var(--vermilion); }
         <div class="side-actions" style="margin-top:0">
           <button type="button" class="btn btn-main" id="btnApply" style="font-size:1.125rem;padding:11px 20px">套用並重新發牌</button>
         </div>
+        <label class="check"><input type="checkbox" id="inRank"> 依連線順序發紅包，越早連線金額越大</label>
         <label class="check"><input type="checkbox" id="inSound"> 開啟音效</label>
         <label class="check"><input type="checkbox" id="inVoice"> 語音報牌（裝置支援才有聲音）</label>
       </div>
@@ -927,7 +928,7 @@ function fresh(names, prizes, keep = {}) {
     deal: shuffled(names.length),
     cards: names.map(() => shuffled(TILES).slice(0, CARD)),
     drawn: [], finish: [], queue: [], picks: [],
-    sound: keep.sound !== false, voice: keep.voice !== false,
+    sound: keep.sound !== false, voice: keep.voice !== false, byRank: keep.byRank !== false,
     draftNames: names.join('\n'), draftPrizes: prizes.join('\n'), size: names.length,
   };
 }
@@ -1074,7 +1075,8 @@ function renderDraw() {
     const turn = S.names[un[S.drawn.length % un.length]];
     $('drawHint').textContent = S.drawn.length
       ? (lastSummary ? lastSummary + ' ' : '') + `下一張請 ${turn} 來摸。`
-      : '開局前按「用手機排牌」，每個人用自己的手機填姓名、排牌；或按「填姓名、排牌」輪流在這裡排。排好了就摸第一張。';
+      : '開局前按「用手機排牌」，每個人用自己的手機填姓名、排牌；或按「填姓名、排牌」輪流在這裡排。排好了就摸第一張。' +
+        (byRank() ? '越早連線，紅包越大。' : '');
     btn.textContent = '摸牌';
   }
   const ul = $('history');
@@ -1270,6 +1272,7 @@ function render(opts = {}) {
   if (opts.fields) {
     $('inNames').value = S.draftNames ?? S.names.join('\n');
     $('inPrizes').value = S.draftPrizes ?? S.prizes.join('\n');
+    $('inRank').checked = byRank();
     $('inSound').checked = !!S.sound;
     $('inVoice').checked = !!S.voice;
     $('setupError').textContent = '';
@@ -1478,7 +1481,7 @@ function openPick() {
     $('pkWho').textContent = `${q.length} 人同時賓果　並列第 ${rankOf(q[0])} 名`;
   } else {
     $('pkWho').textContent = `第 ${rankOf(q[0])} 名　${S.names[q[0]]}`;
-    $('pkSub').textContent = f.line ? '選一包紅包' : '最後一包留給你，點它打開';
+    $('pkSub').textContent = f.line ? (byRank() ? '依連線順序發，點一包打開' : '選一包紅包') : '最後一包留給你，點它打開';
   }
   renderPick();
   try { if (!dlg.open) dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
@@ -1497,10 +1500,25 @@ function closePick() {
   stopConfetti('pickConfetti');
   try { dlg.close(); } catch { dlg.removeAttribute('open'); }
 }
+/* House rule: the money follows the order of the bingos. Whichever envelopes are tapped, they hold the largest
+   amounts still on the wall (text prizes come last); amounts trade places, so nothing is lost or doubled.
+   People who tie share the next few amounts, and which of them gets which is random. */
+const byRank = () => S.byRank !== false;
+function dealByRank(envs) {
+  if (!byRank()) return;
+  const gone = new Set(S.picks.map(k => S.deal[k.e]));
+  const worth = i => prizeValue(S.prizes[i]) ?? -1;
+  const next = S.prizes.map((_, i) => i).filter(i => !gone.has(i)).sort((a, b) => worth(b) - worth(a) || a - b).slice(0, envs.length);
+  shuffled(next.length).forEach((j, i) => {
+    const e = envs[i], from = S.deal.indexOf(next[j]);
+    [S.deal[e], S.deal[from]] = [S.deal[from], S.deal[e]];
+  });
+}
 function pickEnv(e) {
   if (revealBusy || !S.queue.length) return;
   if (S.picks.some(k => k.e === e)) return;
   if (S.queue.length > 1) { chooseTogether(e); return; }
+  dealByRank([e]);
   const k = { p: S.queue.shift(), e };
   S.picks.push(k);
   save();
@@ -1528,6 +1546,7 @@ function openTogether() {
   const q = S.queue;
   if (revealBusy || q.length < 2 || q.some(p => !teamSel.has(p))) return;
   const ks = q.map(p => ({ p, e: teamSel.get(p) }));
+  dealByRank(ks.map(k => k.e));
   S.queue = [];
   S.picks.push(...ks);
   save();
@@ -1842,6 +1861,7 @@ $('btnAgain').addEventListener('click', () => {
 
 $('inNames').addEventListener('input', ev => { S.draftNames = ev.target.value; renderTally(); save(); });
 $('inPrizes').addEventListener('input', ev => { S.draftPrizes = ev.target.value; renderTally(); save(); });
+$('inRank').addEventListener('change', ev => { S.byRank = ev.target.checked; save(); renderDraw(); });
 $('inSound').addEventListener('change', ev => { S.sound = ev.target.checked; save(); if (S.sound) clack(); });
 $('inVoice').addEventListener('change', ev => { S.voice = ev.target.checked; save(); if (S.voice) say('語音報牌'); });
 $('btnApply').addEventListener('click', applySetup);
