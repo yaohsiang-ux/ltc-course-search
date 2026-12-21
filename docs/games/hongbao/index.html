@@ -1,0 +1,1294 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>抽紅包遊戲</title>
+<meta name="claude:search" content="一群人輪流抽紅包的網頁小遊戲。每個人先玩停秒挑戰，憑感覺在 8.88 秒按停，依名次決定誰先選，也可以改成隨機抽人；輪到的人從紅包牆上點一包，開獎時有搖晃、開封與數字跳動的動畫和音效，旁邊列出還沒被抽走的金額與開獎紀錄。米白底配橘色紅包的淡雅風格，名單與紅包金額可以自行修改。也可稱為紅包抽獎、尾牙抽獎、春酒抽獎、lucky draw、red envelope draw。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a wall of envelopes pinned to a sheet of graph paper. The vertical title and its seal hang on the left,
+   the wall fills the middle, the ledger (remaining prizes, results, setup) sits on the right.
+   Single light theme by choice, in the organization's colors: cream paper, brown ink, orange envelopes, a little gold. */
+:root {
+  --paper: #fbf6ee;          /* page (brand cream) */
+  --sheet: #ffffff;          /* cards, opened envelopes, fields */
+  --soft: #f4eee5;           /* wells */
+  --ink: #4b3621;            /* text (brand brown) */
+  --vermilion: #d65a31;      /* envelopes, primary action, seal (brand orange) */
+  --vermilion-lo: #b8481f;   /* envelope shade, amounts */
+  --gold: #fff2d3;           /* type on envelopes */
+  --amber: #e6af2e;          /* highlighter: whose turn it is (brand gold) */
+  --foil: #f0c95c;           /* the top prize */
+  --muted: #756452;
+  --hairline: #e5dacc;
+  --font-display: "LXGW WenKai TC", "Kaiti TC", "BiauKai", "DFKai-SB", "KaiTi", serif;
+  --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--ink) 5%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--ink) 5%, transparent) 1px, transparent 1px);
+  background-size: 26px 26px;
+  color: var(--ink);
+  font: 400 1rem/1.6 var(--font-body);
+  min-height: 100%;
+}
+h1, h2, p, ul, ol { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+button, textarea, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+[hidden] { display: none !important; }
+
+.page {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 20px 16px 56px;
+  display: grid;
+  gap: 26px;
+}
+
+/* ---------- Banner ---------- */
+.banner { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.banner h1 { font: 700 3rem/1 var(--font-display); letter-spacing: .06em; }
+.seal {
+  display: grid; place-items: center;
+  width: 2em; height: 2em;
+  border-radius: 6px;
+  background: var(--vermilion);
+  color: var(--sheet);
+  font: 700 1.375rem/1 var(--font-display);
+  box-shadow: inset 0 0 0 2px var(--vermilion), inset 0 0 0 3.5px color-mix(in srgb, var(--sheet) 80%, transparent);
+  rotate: -4deg;
+}
+.banner p { color: var(--muted); font-size: .875rem; letter-spacing: .2em; }
+
+/* ---------- Turn panel ---------- */
+.stage { display: grid; gap: 22px; min-width: 0; }
+.turn {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px 20px;
+  align-items: end;
+  padding: 18px 20px;
+  background: var(--sheet);
+  border-radius: 16px;
+  box-shadow: 0 0 0 1px var(--hairline), 0 18px 28px -22px #4b362138;
+}
+.eyebrow { font-size: .8125rem; letter-spacing: .22em; color: var(--muted); }
+.turn-name {
+  font: 700 clamp(2.25rem, 7vw, 3.75rem)/1.15 var(--font-display);
+  overflow-wrap: anywhere;
+  min-height: 1.15em;
+}
+.turn-name.is-name { color: var(--vermilion); }
+.turn-name.is-rolling { color: var(--vermilion); opacity: .7; }
+.turn-hint { color: var(--muted); font-size: .9375rem; min-height: 1.6em; }
+.turn-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.waiting { grid-column: 1 / -1; display: flex; gap: 10px 12px; align-items: baseline; flex-wrap: wrap; }
+.waiting ul { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.btn {
+  border: 0;
+  border-radius: 10px;
+  padding: 12px 20px;
+  font-weight: 700;
+  line-height: 1.2;
+  transition: transform .12s, box-shadow .12s, filter .12s, background-color .12s;
+}
+.btn:disabled { opacity: .4; cursor: default; }
+.btn-main {
+  background: linear-gradient(180deg, #e1703a, var(--vermilion) 60%, #c95229);
+  color: var(--sheet);
+  font: 700 1.375rem/1.2 var(--font-display);
+  letter-spacing: .08em;
+  padding: 14px 30px;
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 #fff5, 0 5px 0 var(--vermilion-lo), 0 16px 22px -12px #b8481f88;
+}
+.btn-main:not(:disabled):hover { filter: brightness(1.07); }
+.btn-main:not(:disabled):active { transform: translateY(3px); box-shadow: inset 0 1px 0 #fff5, 0 2px 0 var(--vermilion-lo); }
+.btn-main.nudge { animation: nudge .5s; }
+.btn-ghost {
+  background: var(--sheet);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 38%, transparent);
+  font-weight: 500;
+  font-size: .9375rem;
+}
+.btn-ghost:not(:disabled):hover { background: color-mix(in srgb, var(--ink) 7%, var(--sheet)); }
+.btn-small { padding: 8px 13px; font-size: .875rem; }
+
+.chip {
+  border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
+  background: var(--sheet);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 5px 13px;
+  font-size: .875rem;
+  line-height: 1.4;
+}
+.chip:hover { border-color: var(--vermilion); }
+.chip[aria-pressed="true"] { background: color-mix(in srgb, var(--amber) 38%, var(--sheet)); border-color: var(--amber); font-weight: 700; }
+
+/* ---------- Order mode and stop-the-clock challenge ---------- */
+.mode { grid-column: 1 / -1; display: flex; gap: 8px 10px; align-items: center; flex-wrap: wrap; }
+.mode label { position: relative; display: inline-flex; }
+.mode input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.mode label span {
+  border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
+  border-radius: 999px;
+  padding: 5px 14px;
+  font-size: .875rem;
+  line-height: 1.4;
+}
+.mode input:checked + span { background: var(--ink); border-color: var(--ink); color: var(--sheet); font-weight: 700; }
+.mode input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 3px; }
+.clock {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 24px;
+  flex-wrap: wrap;
+  padding: 16px 20px;
+  border-radius: 12px;
+  background: var(--soft);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+.clock-face { display: grid; gap: 4px; }
+.clock-digits {
+  font: 700 clamp(3rem, 12vw, 4.75rem)/1 var(--font-display);
+  color: var(--vermilion-lo);
+  font-variant-numeric: tabular-nums;
+  min-width: 4.4ch;
+}
+
+/* ---------- Envelope wall ---------- */
+.wall { container-type: inline-size; }
+.wall-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@container (min-width: 460px) { .wall-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; } }
+@container (min-width: 680px) { .wall-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; } }
+
+.env {
+  container-type: inline-size;
+  position: relative;
+  aspect-ratio: 5 / 7;
+  border: 0;
+  padding: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: linear-gradient(175deg, #e1703a 0%, var(--vermilion) 55%, #c4502a 100%);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--gold) 55%, transparent), 0 14px 18px -12px #b8481f99;
+  transition: transform .18s, filter .18s;
+}
+.env::before {            /* the rounded flap */
+  content: "";
+  position: absolute;
+  inset: -34% -12% auto;
+  height: 72%;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #c4502a, #dc6537);
+  box-shadow: 0 1.5px 0 color-mix(in srgb, var(--gold) 80%, transparent);
+}
+.env-seal {
+  position: absolute;
+  left: 50%; top: 38%;
+  translate: -50% -50%;
+  width: 42%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 35% 30%, #fffdf6, var(--gold) 55%, var(--foil));
+  color: var(--vermilion-lo);
+  font: 700 19cqw/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.env-fu {
+  position: absolute;
+  left: 0; right: 0; bottom: 8%;
+  text-align: center;
+  font: 700 22cqw/1 var(--font-display);
+  color: var(--gold);
+  opacity: .92;
+}
+.wall-grid:not(.is-armed) .env:not(.is-open) { filter: saturate(.8) opacity(.82); }
+.wall-grid.is-armed .env:not(.is-open):hover,
+.wall-grid.is-armed .env:not(.is-open):focus-visible { transform: translateY(-5px) rotate(-1.5deg); }
+
+.env.is-open {
+  background: var(--sheet);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--hairline), 0 12px 16px -14px #4b362155;
+  cursor: default;
+}
+.env.is-open::before { display: none; }
+.env.is-open.is-big { background: linear-gradient(160deg, #fff6df, var(--foil)); box-shadow: inset 0 0 0 2px var(--vermilion), 0 12px 16px -12px #b8481f77; }
+.env-in {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 5cqw;
+  padding: 7cqw;
+  text-align: center;
+}
+.env-no { font-size: 10.5cqw; letter-spacing: .1em; color: var(--muted); }
+.env-amt { font: 700 20cqw/1.1 var(--font-display); color: var(--vermilion-lo); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.env-amt.is-text { font-size: 14.5cqw; }
+.env-name { font-size: 12.5cqw; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
+
+/* ---------- Ledger ---------- */
+.side { display: grid; gap: 28px; align-content: start; min-width: 0; }
+.side h2 {
+  font: 700 1.25rem/1.3 var(--font-display);
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1.5px solid var(--ink);
+  margin-bottom: 10px;
+}
+.side h2 span { font: 500 .875rem var(--font-body); color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.remaining li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 0;
+  font-variant-numeric: tabular-nums;
+}
+.remaining .label { font: 700 1.125rem/1.3 var(--font-display); overflow-wrap: anywhere; }
+.remaining .pips { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: 96px; }
+.remaining .pip { width: 9px; height: 12px; border-radius: 2px; background: var(--vermilion); }
+.remaining .pip.is-gone { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 28%, transparent); }
+.remaining .count { font-size: .8125rem; color: var(--muted); min-width: 4.5em; text-align: right; }
+.remaining li.is-gone .label { color: var(--muted); text-decoration: line-through; }
+.remaining li.is-big .label { color: var(--vermilion-lo); }
+
+.log li {
+  display: grid;
+  grid-template-columns: 1.75em minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: baseline;
+  padding: 6px 0;
+  border-bottom: 1px dashed color-mix(in srgb, var(--ink) 20%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+.log .n { color: var(--muted); font-size: .8125rem; }
+.log .who { overflow-wrap: anywhere; }
+.log .who small { color: var(--muted); font-size: .8125rem; margin-left: 6px; }
+.log .amt { font: 700 1.0625rem var(--font-display); text-align: right; overflow-wrap: anywhere; max-width: 9em; }
+.log li.is-big .amt, .log li.is-big .who { color: var(--vermilion-lo); font-weight: 700; }
+.log-empty { color: var(--muted); font-size: .875rem; }
+.side-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.copy-fallback {
+  width: 100%;
+  margin-top: 10px;
+  min-height: 9em;
+  background: var(--sheet);
+  border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: .875rem;
+}
+
+.setup { border-top: 1px solid var(--hairline); padding-top: 14px; }
+.setup summary { cursor: pointer; font: 700 1.125rem var(--font-display); }
+.setup-body { display: grid; gap: 14px; margin-top: 14px; }
+.setup-note { font-size: .875rem; color: var(--muted); }
+.setup-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.field { display: grid; gap: 6px; min-width: 0; }
+.field label { font-size: .875rem; font-weight: 500; }
+.field textarea {
+  width: 100%;
+  resize: vertical;
+  background: var(--sheet);
+  border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
+  border-radius: 8px;
+  padding: 8px 10px;
+  line-height: 1.55;
+  font-size: .9375rem;
+}
+.field .tally { font-size: .8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.setup-error { color: #a8322d; font-size: .875rem; font-weight: 500; }
+.setup-error:empty { display: none; }
+.check { display: flex; gap: 8px; align-items: center; font-size: .9375rem; }
+.check input { width: 18px; height: 18px; accent-color: var(--vermilion); }
+
+/* ---------- Reveal ---------- */
+dialog.reveal {
+  position: fixed;
+  inset: 0;
+  width: 100%; height: 100%;
+  max-width: none; max-height: none;
+  margin: 0;
+  padding: 20px 16px;
+  border: 0;
+  background: color-mix(in srgb, var(--paper) 96%, transparent);
+  color: var(--ink);
+  overflow: auto;
+}
+dialog.reveal::backdrop { background: transparent; }
+dialog.reveal[open] { display: grid; justify-items: center; align-items: safe center; }
+.confetti { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.rv { position: relative; display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; max-width: 100%; }
+.rv-who { display: grid; gap: 2px; }
+.rv-who b { font: 700 clamp(2rem, 8vw, 3rem)/1.15 var(--font-display); overflow-wrap: anywhere; }
+.rv-who span { color: var(--muted); font-size: .9375rem; letter-spacing: .14em; }
+
+.rv-env {
+  container-type: inline-size;
+  position: relative;
+  width: min(54vw, 220px);
+  aspect-ratio: 5 / 7;
+  margin-top: min(40vw, 160px);
+  perspective: 900px;
+}
+.rv-back, .rv-front, .rv-flap, .rv-slip, .rv-seal { position: absolute; }
+.rv-back { inset: 0; border-radius: 12px; background: #9c3d1a; z-index: 1; }
+.rv-slip {
+  left: 8%; right: 8%; top: 6%; height: 80%;
+  z-index: 2;
+  background: var(--sheet);
+  color: var(--ink);
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1.5px var(--hairline), 0 10px 18px -12px #4b362166;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 3cqw;
+  padding: 9cqw 5cqw 0;
+  transition: transform .7s cubic-bezier(.2, .9, .25, 1) .28s;
+}
+.rv-slip small { font-size: 6.5cqw; letter-spacing: .3em; color: var(--muted); }
+.rv-amt { font: 700 19cqw/1.1 var(--font-display); color: var(--vermilion-lo); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.rv-amt.is-text { font-size: 12cqw; line-height: 1.25; }
+.rv-front {
+  left: 0; right: 0; bottom: 0; height: 66%;
+  z-index: 3;
+  border-radius: 0 0 12px 12px;
+  background: linear-gradient(178deg, #e1703a, var(--vermilion) 55%, #c4502a);
+  box-shadow: inset 0 1.5px 0 color-mix(in srgb, var(--gold) 80%, transparent), 0 24px 30px -16px #b8481f99;
+  display: grid;
+  place-items: center;
+  font: 700 34cqw/1 var(--font-display);
+  color: var(--gold);
+  padding-top: 12%;
+}
+.rv-flap {
+  top: 0; left: 0; right: 0; height: 46%;
+  z-index: 4;
+  background: linear-gradient(180deg, #c4502a, #dc6537);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  transform-origin: 50% 0;
+  transition: transform .45s ease-in, background-color .45s, z-index 0s .22s;
+}
+.rv-seal {
+  left: 50%; top: 46%;
+  translate: -50% -50%;
+  width: 30%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 35% 30%, #fffdf6, var(--gold) 55%, var(--foil));
+  color: var(--vermilion-lo);
+  font: 700 14cqw/1 var(--font-display);
+  transition: opacity .2s, scale .2s;
+}
+.rv-env.shake { animation: shake 1s cubic-bezier(.36, .07, .19, .97); }
+.rv-env.open .rv-flap { transform: rotateX(180deg); z-index: 1; background: #9c3d1a; }
+.rv-env.open .rv-seal { opacity: 0; scale: .5; }
+.rv-env.open .rv-slip { transform: translateY(-46%); }
+
+.rv-line { font: 700 clamp(1.5rem, 6vw, 2.25rem)/1.25 var(--font-display); min-height: 1.25em; overflow-wrap: anywhere; }
+dialog.reveal.is-big .rv-line { color: var(--vermilion-lo); }
+dialog.reveal.is-big .rv-slip { background: linear-gradient(165deg, #fff6df, var(--foil)); box-shadow: inset 0 0 0 2px var(--vermilion), 0 10px 18px -12px #b8481f88; }
+.rv-next.is-waiting { visibility: hidden; }
+
+@keyframes shake {
+  0%, 100% { transform: rotate(0) translateX(0); }
+  10% { transform: rotate(-5deg) translateX(-4px); }
+  22% { transform: rotate(5deg) translateX(4px); }
+  34% { transform: rotate(-6deg) translateX(-5px); }
+  46% { transform: rotate(6deg) translateX(5px); }
+  58% { transform: rotate(-4deg) translateX(-3px); }
+  70% { transform: rotate(4deg) translateX(3px); }
+  84% { transform: rotate(-2deg) translateX(-1px); }
+}
+@keyframes nudge {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  50% { transform: translateX(6px); }
+  75% { transform: translateX(-3px); }
+}
+
+@media (min-width: 1040px) {
+  .page {
+    grid-template-columns: auto minmax(0, 1fr) 312px;
+    gap: 36px;
+    padding: 36px 32px 64px;
+    align-items: start;
+  }
+  .banner {
+    writing-mode: vertical-rl;
+    position: sticky;
+    top: 36px;
+    flex-wrap: nowrap;
+    gap: 18px;
+    align-items: center;
+  }
+  .banner h1 { font-size: clamp(5rem, 8.2vw, 7.25rem); letter-spacing: .1em; }
+  .seal { font-size: 1.75rem; }
+}
+@media (max-width: 520px) {
+  .turn { grid-template-columns: minmax(0, 1fr); }
+  .turn-actions { justify-content: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="banner">
+    <h1>抽紅包</h1>
+    <span class="seal" aria-hidden="true">福</span>
+    <p id="subtitle">12 人，一人一包</p>
+  </header>
+
+  <main class="stage">
+    <section class="turn" aria-labelledby="turnLabel">
+      <div class="mode" role="radiogroup" aria-label="選紅包的順序怎麼決定">
+        <span class="eyebrow">順序</span>
+        <label><input type="radio" name="mode" id="modeChallenge" value="challenge"><span>闖關排名</span></label>
+        <label><input type="radio" name="mode" id="modeRandom" value="random"><span>隨機抽人</span></label>
+      </div>
+      <div>
+        <p class="eyebrow" id="turnLabel">現在輪到</p>
+        <p class="turn-name" id="turnName" aria-live="polite">誰先來？</p>
+        <p class="turn-hint" id="turnHint"></p>
+      </div>
+      <div class="turn-actions">
+        <button type="button" class="btn btn-ghost" id="btnSkip" hidden>換一位</button>
+        <button type="button" class="btn btn-main" id="btnRoll">抽出第一位</button>
+      </div>
+      <div class="clock" id="clockWrap" hidden>
+        <div class="clock-face">
+          <span class="eyebrow">目標 8.88 秒</span>
+          <span class="clock-digits" id="clock">0.00</span>
+        </div>
+        <button type="button" class="btn btn-main" id="btnClock">開始計時</button>
+      </div>
+      <div class="waiting" id="waitingWrap">
+        <span class="eyebrow" id="waitingLabel">還沒抽</span>
+        <ul id="waiting"></ul>
+      </div>
+    </section>
+
+    <section class="wall" aria-label="紅包牆">
+      <div class="wall-grid" id="wall"></div>
+    </section>
+  </main>
+
+  <aside class="side">
+    <section aria-labelledby="hRank" id="rankWrap" hidden>
+      <h2 id="hRank">闖關排名 <span id="rankProgress">0 / 12</span></h2>
+      <p class="log-empty" id="rankEmpty">停得越接近 8.88 秒，越早選紅包。</p>
+      <ol class="log" id="rank"></ol>
+    </section>
+
+    <section aria-labelledby="hRemaining">
+      <h2 id="hRemaining">還在牆上的紅包</h2>
+      <ul class="remaining" id="remaining"></ul>
+    </section>
+
+    <section aria-labelledby="hLog">
+      <h2 id="hLog">開獎紀錄 <span id="progress">0 / 12</span></h2>
+      <p class="log-empty" id="logEmpty">還沒有人開紅包。</p>
+      <ol class="log" id="log"></ol>
+      <div class="side-actions">
+        <button type="button" class="btn btn-ghost btn-small" id="btnCopy">複製結果</button>
+        <button type="button" class="btn btn-ghost btn-small" id="btnAgain">重新洗牌再玩一次</button>
+      </div>
+      <textarea class="copy-fallback" id="copyFallback" aria-label="開獎結果文字" readonly hidden></textarea>
+    </section>
+
+    <details class="setup" id="setup">
+      <summary>改名單與紅包金額</summary>
+      <div class="setup-body">
+        <p class="setup-note">一行一個。目前是範例，請換成真實姓名與金額。金額最高的那包會當作頭獎；也可以填文字，例如「下午茶一份」。套用後闖關成績會一起清空。</p>
+        <div class="setup-cols">
+          <div class="field">
+            <label for="inNames">名單</label>
+            <textarea id="inNames" rows="12" spellcheck="false" autocomplete="off"></textarea>
+            <span class="tally" id="namesTally"></span>
+          </div>
+          <div class="field">
+            <label for="inPrizes">紅包內容</label>
+            <textarea id="inPrizes" rows="12" spellcheck="false" autocomplete="off"></textarea>
+            <span class="tally" id="prizesTally"></span>
+          </div>
+        </div>
+        <p class="setup-error" id="setupError" role="alert"></p>
+        <div class="side-actions" style="margin-top:0">
+          <button type="button" class="btn btn-main" id="btnApply" style="font-size:1.125rem;padding:11px 20px">套用並重新洗牌</button>
+        </div>
+        <label class="check"><input type="checkbox" id="inSound"> 開啟音效</label>
+      </div>
+    </details>
+  </aside>
+</div>
+
+<dialog class="reveal" id="reveal" aria-labelledby="rvWhoWrap">
+  <canvas class="confetti" id="confetti" aria-hidden="true"></canvas>
+  <div class="rv">
+    <p class="rv-who" id="rvWhoWrap"><b id="rvWho"></b><span id="rvNo"></span></p>
+    <div class="rv-env" id="rvEnv" aria-hidden="true">
+      <div class="rv-back"></div>
+      <div class="rv-slip"><small>恭喜</small><span class="rv-amt" id="rvAmt"></span></div>
+      <div class="rv-front">福</div>
+      <div class="rv-flap"></div>
+      <div class="rv-seal" id="rvSeal"></div>
+    </div>
+    <p class="rv-line" id="rvLine" aria-live="assertive"></p>
+    <button type="button" class="btn btn-main rv-next is-waiting" id="rvNext">下一位</button>
+  </div>
+</dialog>
+
+<script>
+(() => {
+'use strict';
+
+const $ = id => document.getElementById(id);
+const KEY = 'hongbao-draw-v1';
+const DEFAULT_NAMES = Array.from({ length: 12 }, (_, i) => `參加者 ${i + 1}`);
+const DEFAULT_PRIZES = ['3600', '2200', '1800', '1200', '1200', '1000', '1000', '1000', '1000', '1000', '1000', '1000'];
+/* The amounts the page used to start with. A saved game that still holds them untouched,
+   with no envelope opened yet, moves to the current amounts. */
+const OLD_PRIZES = ['2000', '1000', '1000', '600', '600', '600', '300', '300', '300', '300', '300', '300'];
+function adoptPrizes(s) {
+  const same = s.prizes.length === OLD_PRIZES.length && s.prizes.every((x, i) => String(x) === OLD_PRIZES[i]);
+  const draft = s.draftPrizes == null || s.draftPrizes === OLD_PRIZES.join('\n');
+  if (same && draft && !s.picks.length) {
+    s.prizes = DEFAULT_PRIZES.slice();
+    s.draftPrizes = DEFAULT_PRIZES.join('\n');
+  }
+  return s;
+}
+const MAX_PEOPLE = 40;
+const TARGET = 8880;       // stop-the-clock target, in ms
+const HIDE_AFTER = 3000;   // the running digits are covered after this long
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+/* ---------- Randomness: unbiased, from the browser's secure generator ---------- */
+function randInt(n) {
+  if (!(self.crypto && crypto.getRandomValues)) return Math.floor(Math.random() * n);
+  const limit = Math.floor(0x100000000 / n) * n;
+  const buf = new Uint32Array(1);
+  do { crypto.getRandomValues(buf); } while (buf[0] >= limit);
+  return buf[0] % n;
+}
+function shuffled(n) {
+  const a = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) {
+    const j = randInt(i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/* ---------- State ----------
+   deal[e]  = index into prizes for envelope e (fixed when the game is dealt)
+   picks    = [{ p: person index, e: envelope index }] in draw order
+   current  = person whose turn it is (to play the challenge, or to pick), or null
+   mode     = 'challenge' (stop-the-clock ranking decides who picks first) or 'random'
+   scores   = [{ p: person index, ms: stopped time }] in the order they played */
+let S;
+function fresh(names, prizes, sound = true, mode = 'challenge') {
+  return {
+    v: 1, names, prizes,
+    deal: shuffled(names.length),
+    picks: [], current: null, sound, mode, scores: [],
+    draftNames: names.join('\n'), draftPrizes: prizes.join('\n'),
+  };
+}
+function valid(s) {
+  if (!s || s.v !== 1) return false;
+  const { names, prizes, deal, picks } = s;
+  if (![names, prizes, deal, picks].every(Array.isArray)) return false;
+  const n = names.length;
+  if (n < 2 || prizes.length !== n || deal.length !== n) return false;
+  const inRange = x => Number.isInteger(x) && x >= 0 && x < n;
+  if (!deal.every(inRange) || new Set(deal).size !== n) return false;
+  if (!picks.every(k => k && inRange(k.p) && inRange(k.e))) return false;
+  if (new Set(picks.map(k => k.p)).size !== picks.length) return false;
+  if (new Set(picks.map(k => k.e)).size !== picks.length) return false;
+  if (s.current !== null && !inRange(s.current)) return false;
+  // Games saved before the challenge existed carry no mode or scores: fill them in.
+  const seen = new Set();
+  s.scores = (Array.isArray(s.scores) ? s.scores : []).filter(x =>
+    x && inRange(x.p) && Number.isFinite(x.ms) && !seen.has(x.p) && seen.add(x.p));
+  if (s.mode !== 'challenge' && s.mode !== 'random') s.mode = picks.length ? 'random' : 'challenge';
+  return true;
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* storage may be unavailable */ }
+}
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    return valid(s) ? adoptPrizes(s) : null;
+  } catch { return null; }
+}
+
+/* ---------- Prizes ---------- */
+function prizeValue(t) {
+  const c = String(t).replace(/NT\$?|[\s,，$＄元]/gi, '');
+  return /^\d+(\.\d+)?$/.test(c) ? Number(c) : null;
+}
+function prizeLabel(t) {
+  const v = prizeValue(t);
+  return v === null ? String(t) : '$' + v.toLocaleString('en-US');
+}
+function bigSet(prizes) {       // indexes of the top prize; empty when every envelope is equal or none is a number
+  const vals = prizes.map(prizeValue);
+  const nums = vals.filter(v => v !== null);
+  if (!nums.length) return new Set();
+  const max = Math.max(...nums);
+  if (vals.every(v => v === max)) return new Set();
+  return new Set(vals.flatMap((v, i) => (v === max ? [i] : [])));
+}
+const waitingIdx = () => {
+  const done = new Set(S.picks.map(k => k.p));
+  return S.names.map((_, i) => i).filter(i => !done.has(i));
+};
+
+const mode = () => (S.mode === 'random' ? 'random' : 'challenge');
+const fmt = ms => (ms / 1000).toFixed(2);
+const ranked = () => [...S.scores].sort((a, b) => Math.abs(a.ms - TARGET) - Math.abs(b.ms - TARGET));
+const unscored = () => {
+  const played = new Set(S.scores.map(x => x.p));
+  return waitingIdx().filter(p => !played.has(p));
+};
+const inChallenge = () => mode() === 'challenge' && unscored().length > 0;
+const nextByRank = () => {
+  const left = new Set(waitingIdx());
+  const top = ranked().find(x => left.has(x.p));
+  return top ? top.p : null;
+};
+
+/* ---------- Sound ---------- */
+let actx = null;
+function tone(freq, dur = 0.05, when = 0, type = 'triangle', vol = 0.09) {
+  if (!S.sound) return;
+  try {
+    actx = actx || new (self.AudioContext || self.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    const t = actx.currentTime + when;
+    const o = actx.createOscillator();
+    const g = actx.createGain();
+    o.type = type;
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(actx.destination);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+  } catch { /* audio refused: play silently */ }
+}
+
+/* ---------- Rendering ---------- */
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function renderWall() {
+  const wall = $('wall');
+  const byEnv = new Map(S.picks.map(k => [k.e, k]));
+  const big = bigSet(S.prizes);
+  wall.textContent = '';
+  S.deal.forEach((prizeIdx, e) => {
+    const b = el('button', 'env');
+    b.type = 'button';
+    b.dataset.env = e;
+    const k = byEnv.get(e);
+    if (k) {
+      const raw = S.prizes[prizeIdx];
+      const label = prizeLabel(raw);
+      b.classList.add('is-open');
+      if (big.has(prizeIdx)) b.classList.add('is-big');
+      b.disabled = true;
+      const inner = el('span', 'env-in');
+      inner.append(
+        el('span', 'env-no', `${e + 1} 號`),
+        el('span', 'env-amt' + (prizeValue(raw) === null ? ' is-text' : ''), label),
+        el('span', 'env-name', S.names[k.p]),
+      );
+      b.append(inner);
+      b.setAttribute('aria-label', `${e + 1} 號紅包，${S.names[k.p]} 抽到 ${label}`);
+    } else {
+      b.append(el('span', 'env-seal', String(e + 1)));
+      const fu = el('span', 'env-fu', '福');
+      fu.setAttribute('aria-hidden', 'true');
+      b.append(fu);
+      b.setAttribute('aria-label', `${e + 1} 號紅包，還沒打開`);
+    }
+    wall.append(b);
+  });
+  wall.classList.toggle('is-armed', S.current !== null && !inChallenge());
+}
+
+function renderTurn() {
+  const left = waitingIdx();
+  const done = left.length === 0;
+  const challenge = inChallenge();
+  const byRank = mode() === 'challenge' && !challenge;
+  const order = ranked();
+  const rankNo = p => order.findIndex(x => x.p === p) + 1;
+  const name = $('turnName'), hint = $('turnHint'), roll = $('btnRoll'), skip = $('btnSkip');
+  const resultLine = lastResult
+    ? `${S.names[lastResult.p]}：${fmt(lastResult.ms)} 秒，差 ${fmt(Math.abs(lastResult.ms - TARGET))} 秒，目前第 ${rankNo(lastResult.p)} 名。`
+    : '';
+  name.classList.remove('is-rolling');
+  name.classList.toggle('is-name', S.current !== null && !done);
+  roll.disabled = false;
+  $('turnLabel').textContent = challenge ? '闖關挑戰者' : '現在輪到';
+  $('modeChallenge').checked = mode() === 'challenge';
+  $('modeRandom').checked = mode() === 'random';
+  if (done) {
+    name.textContent = '全部開完了';
+    hint.textContent = '結果在開獎紀錄，可以複製後貼到群組。';
+    roll.hidden = true; skip.hidden = true;
+  } else if (challenge) {
+    if (S.current !== null) {
+      name.textContent = S.names[S.current];
+      hint.textContent = '按「開始計時」，3 秒後數字會蓋住，憑感覺在 8.88 秒按停。';
+      roll.hidden = true; skip.hidden = unscored().length < 2;
+    } else {
+      name.textContent = S.scores.length ? '下一位挑戰者？' : '誰先挑戰？';
+      hint.textContent = resultLine || '停得越接近 8.88 秒，越早選紅包。按「抽出挑戰者」，或直接點下面的名字。';
+      roll.hidden = false; skip.hidden = true;
+      roll.textContent = '抽出挑戰者';
+    }
+  } else if (S.current !== null) {
+    name.textContent = S.names[S.current];
+    hint.textContent = (byRank ? `闖關第 ${rankNo(S.current)} 名，` : '') + '請點一包紅包。';
+    roll.hidden = true; skip.hidden = byRank || left.length < 2;
+  } else if (byRank) {
+    name.textContent = S.picks.length ? '下一名是誰？' : '闖關結束';
+    hint.textContent = (S.picks.length || !resultLine ? '' : resultLine + ' ') + '依闖關名次選紅包。';
+    roll.hidden = false; skip.hidden = true;
+    roll.textContent = `請第 ${rankNo(nextByRank())} 名上台`;
+  } else {
+    name.textContent = S.picks.length ? '下一位是誰？' : '誰先來？';
+    hint.textContent = '按「' + (S.picks.length ? '抽出下一位' : '抽出第一位') + '」，或直接點下面的名字。';
+    roll.hidden = false; skip.hidden = true;
+    roll.textContent = S.picks.length ? '抽出下一位' : '抽出第一位';
+  }
+  $('clockWrap').hidden = !challenge || done;
+  if (challenge && !clockRunning) {
+    $('clock').textContent = S.current === null && lastResult ? fmt(lastResult.ms) : '0.00';
+    $('btnClock').textContent = '開始計時';
+    $('btnClock').disabled = S.current === null;
+  }
+  $('waitingWrap').hidden = done;
+  $('waitingLabel').textContent = challenge ? '還沒挑戰' : '還沒抽';
+  const list = challenge ? unscored() : byRank ? [...left].sort((a, b) => rankNo(a) - rankNo(b)) : left;
+  const ul = $('waiting');
+  ul.textContent = '';
+  list.forEach(i => {
+    const li = el('li');
+    const b = el('button', 'chip', (byRank ? rankNo(i) + '. ' : '') + S.names[i]);
+    b.type = 'button';
+    b.dataset.p = i;
+    b.setAttribute('aria-pressed', String(S.current === i));
+    li.append(b);
+    ul.append(li);
+  });
+}
+
+function renderRank() {
+  const show = mode() === 'challenge';
+  $('rankWrap').hidden = !show;
+  if (!show) return;
+  const order = ranked();
+  const ol = $('rank');
+  ol.textContent = '';
+  order.forEach((x, i) => {
+    const li = el('li', i === 0 ? 'is-big' : '');
+    const who = el('span', 'who', S.names[x.p]);
+    who.append(el('small', '', `差 ${fmt(Math.abs(x.ms - TARGET))}`));
+    li.append(el('span', 'n', String(i + 1)), who, el('span', 'amt', `${fmt(x.ms)} 秒`));
+    ol.append(li);
+  });
+  $('rankEmpty').hidden = order.length > 0;
+  $('rankProgress').textContent = `${order.length} / ${S.names.length}`;
+}
+
+function renderRemaining() {
+  const big = bigSet(S.prizes);
+  const opened = new Set(S.picks.map(k => S.deal[k.e]));
+  const groups = new Map();
+  S.prizes.forEach((raw, i) => {
+    const label = prizeLabel(raw);
+    const g = groups.get(label) || { label, val: prizeValue(raw), total: 0, left: 0, big: false };
+    g.total++;
+    if (!opened.has(i)) g.left++;
+    if (big.has(i)) g.big = true;
+    groups.set(label, g);
+  });
+  const rows = [...groups.values()].sort((a, b) =>
+    (b.val === null ? -1 : b.val) - (a.val === null ? -1 : a.val));
+  const ul = $('remaining');
+  ul.textContent = '';
+  rows.forEach(g => {
+    const li = el('li', (g.left ? '' : 'is-gone ') + (g.big ? 'is-big' : ''));
+    const pips = el('span', 'pips');
+    pips.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < g.total; i++) pips.append(el('span', 'pip' + (i < g.left ? '' : ' is-gone')));
+    li.append(el('span', 'label', g.label), pips, el('span', 'count', `剩 ${g.left} / ${g.total}`));
+    ul.append(li);
+  });
+}
+
+function renderLog() {
+  const big = bigSet(S.prizes);
+  const ol = $('log');
+  ol.textContent = '';
+  S.picks.forEach((k, i) => {
+    const prizeIdx = S.deal[k.e];
+    const li = el('li', big.has(prizeIdx) ? 'is-big' : '');
+    const who = el('span', 'who', S.names[k.p]);
+    who.append(el('small', '', `${k.e + 1} 號`));
+    li.append(el('span', 'n', String(i + 1)), who, el('span', 'amt', prizeLabel(S.prizes[prizeIdx])));
+    ol.append(li);
+  });
+  $('logEmpty').hidden = S.picks.length > 0;
+  $('btnCopy').disabled = S.picks.length === 0;
+  $('progress').textContent = `${S.picks.length} / ${S.names.length}`;
+  $('copyFallback').hidden = true;
+}
+
+function renderTally() {
+  const names = parseLines($('inNames').value);
+  const prizes = parseLines($('inPrizes').value);
+  $('namesTally').textContent = `${names.length} 人`;
+  const nums = prizes.map(prizeValue).filter(v => v !== null);
+  const sum = nums.reduce((a, b) => a + b, 0);
+  $('prizesTally').textContent = `${prizes.length} 包` + (nums.length ? `，合計 $${sum.toLocaleString('en-US')}` : '');
+}
+
+function render(withFields = false) {
+  $('subtitle').textContent = `${S.names.length} 人，一人一包`;
+  renderWall();
+  renderTurn();
+  renderRank();
+  renderRemaining();
+  renderLog();
+  if (withFields) {
+    $('inNames').value = S.draftNames ?? S.names.join('\n');
+    $('inPrizes').value = S.draftPrizes ?? S.prizes.join('\n');
+    $('inSound').checked = !!S.sound;
+    $('setupError').textContent = '';
+    renderTally();
+  }
+}
+
+/* ---------- Whose turn ---------- */
+let rolling = false;
+let clockRunning = false, clockT0 = 0, clockRAF = 0;
+let lastResult = null;      // the challenge result just set, shown until the next challenger steps up
+function roll(avoid = null) {
+  if (rolling || clockRunning) return;
+  lastResult = null;
+  if (mode() === 'challenge' && !inChallenge()) {      // picking phase: next in rank order, no draw
+    const p = nextByRank();
+    if (p === null) return;
+    S.current = p;
+    save();
+    render();
+    tone(988, 0.16, 0, 'triangle', 0.11);
+    return;
+  }
+  let pool = inChallenge() ? unscored() : waitingIdx();
+  if (!pool.length) return;
+  if (avoid !== null && pool.length > 1) pool = pool.filter(i => i !== avoid);
+  const target = pool[randInt(pool.length)];
+  const finish = () => {
+    rolling = false;
+    S.current = target;
+    save();
+    render();
+    tone(988, 0.16, 0, 'triangle', 0.11);
+  };
+  if (reduceMotion.matches || pool.length === 1) { finish(); return; }
+
+  rolling = true;
+  S.current = null;
+  const name = $('turnName');
+  name.classList.add('is-rolling');
+  $('turnHint').textContent = '';
+  $('btnRoll').disabled = true;
+  $('btnSkip').hidden = true;
+  $('wall').classList.remove('is-armed');
+  const steps = 18;
+  let i = 0, last = -1;
+  const step = () => {
+    if (i >= steps) { finish(); return; }
+    let show;
+    do { show = pool[randInt(pool.length)]; } while (show === last);
+    if (i === steps - 1) show = target;
+    last = show;
+    name.textContent = S.names[show];
+    tone(520 + i * 14, 0.035);
+    i++;
+    setTimeout(step, 55 + Math.pow(i / steps, 2.4) * 300);
+  };
+  step();
+}
+
+function nudge() {
+  const challenge = inChallenge();
+  const b = challenge && S.current !== null ? $('btnClock') : $('btnRoll');
+  $('turnHint').textContent = challenge ? '先讓每個人完成闖關，再選紅包。' : '先決定輪到誰，再選紅包。';
+  b.classList.remove('nudge');
+  void b.offsetWidth;
+  b.classList.add('nudge');
+  b.focus({ preventScroll: true });
+  b.scrollIntoView({ block: 'nearest', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+}
+
+/* ---------- Stop-the-clock challenge ---------- */
+function clockStart() {
+  if (S.current === null || clockRunning || rolling) return;
+  clockRunning = true;
+  lastResult = null;
+  clockT0 = performance.now();
+  $('btnClock').textContent = '停！';
+  $('btnSkip').hidden = true;
+  $('turnHint').textContent = '憑感覺，在 8.88 秒按停。';
+  tone(660, 0.08);
+  let lastSec = 0;
+  const frame = t => {
+    if (!clockRunning) return;
+    const ms = t - clockT0;
+    $('clock').textContent = ms < HIDE_AFTER ? fmt(Math.max(0, ms)) : '-.--';
+    const sec = Math.floor(ms / 1000);
+    if (sec !== lastSec && sec <= 3) { tone(sec === 3 ? 440 : 660, 0.06); lastSec = sec; }
+    if (ms >= 30000) { clockStop(30000); return; }
+    clockRAF = requestAnimationFrame(frame);
+  };
+  clockRAF = requestAnimationFrame(frame);
+}
+function clockStop(forced) {
+  if (!clockRunning) return;
+  const ms = forced || Math.round(performance.now() - clockT0);
+  if (ms < 1000) { $('turnHint').textContent = '太早按了，計時繼續，至少過 1 秒再停。'; return; }
+  clockRunning = false;
+  cancelAnimationFrame(clockRAF);
+  const p = S.current;
+  S.scores.push({ p, ms });
+  S.current = null;
+  lastResult = { p, ms };
+  save();
+  render();
+  const off = Math.abs(ms - TARGET);
+  if (off <= 100) [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.25, i * 0.08, 'triangle', 0.11));
+  else if (off <= 600) [659, 784, 988].forEach((f, i) => tone(f, 0.18, i * 0.08));
+  else [392, 330].forEach((f, i) => tone(f, 0.2, i * 0.12));
+  $('btnRoll').focus({ preventScroll: true });
+}
+
+/* ---------- Opening an envelope ---------- */
+let revealBusy = false;
+let revealTimers = [];
+const later = (fn, ms) => { revealTimers.push(setTimeout(fn, ms)); };
+
+function pick(e) {
+  if (rolling || revealBusy || clockRunning) return;
+  if (S.current === null || inChallenge()) { nudge(); return; }
+  if (S.picks.some(k => k.e === e)) return;
+  const k = { p: S.current, e };
+  S.picks.push(k);
+  S.current = null;
+  save();
+  render();
+  openReveal(k);
+}
+
+function openReveal(k) {
+  const dlg = $('reveal'), env = $('rvEnv'), amt = $('rvAmt'), btn = $('rvNext');
+  const prizeIdx = S.deal[k.e];
+  const raw = S.prizes[prizeIdx];
+  const val = prizeValue(raw);
+  const label = prizeLabel(raw);
+  const isBig = bigSet(S.prizes).has(prizeIdx);
+  const isLast = S.picks.length === S.names.length;
+  const quick = reduceMotion.matches;
+
+  $('rvWho').textContent = S.names[k.p];
+  $('rvNo').textContent = `${k.e + 1} 號紅包`;
+  $('rvSeal').textContent = String(k.e + 1);
+  $('rvLine').textContent = '';
+  amt.className = 'rv-amt' + (val === null ? ' is-text' : '');
+  amt.textContent = val === null ? label : '$0';
+  env.className = 'rv-env';
+  dlg.classList.remove('is-big');
+  btn.textContent = isLast ? '看全部結果' : '下一位';
+  btn.classList.add('is-waiting');
+  btn.disabled = true;
+  stopConfetti();
+  revealBusy = true;
+  try { if (!dlg.open) dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
+
+  const finish = () => {
+    amt.textContent = label;
+    $('rvLine').textContent = (isBig ? '頭獎！' : '抽到 ') + label;
+    if (isBig) {
+      dlg.classList.add('is-big');
+      [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.32, i * 0.09, 'triangle', 0.11));
+      if (!quick) confetti();
+    } else {
+      [659, 784, 988].forEach((f, i) => tone(f, 0.2, i * 0.08));
+    }
+    btn.disabled = false;
+    btn.classList.remove('is-waiting');
+    btn.focus({ preventScroll: true });
+    revealBusy = false;
+  };
+  if (quick) { env.classList.add('open'); finish(); return; }
+
+  void env.offsetWidth;
+  env.classList.add('shake');
+  for (let i = 0; i < 8; i++) tone(180 + (i % 2) * 40, 0.05, i * 0.12, 'square', 0.04);
+  later(() => {
+    env.classList.remove('shake');
+    env.classList.add('open');
+    tone(392, 0.12, 0, 'sine', 0.1);
+  }, 1050);
+  later(() => {
+    if (val === null) { finish(); return; }
+    const t0 = performance.now(), dur = 900;
+    let lastTick = 0;
+    const frame = t => {
+      const p = Math.min(1, (t - t0) / dur);
+      const eased = 1 - Math.pow(1 - p, 3);
+      amt.textContent = '$' + Math.round(val * eased).toLocaleString('en-US');
+      if (t - lastTick > 70) { tone(700 + eased * 500, 0.03, 0, 'triangle', 0.05); lastTick = t; }
+      if (p < 1) requestAnimationFrame(frame); else finish();
+    };
+    requestAnimationFrame(frame);
+  }, 1050 + 900);
+}
+
+function closeReveal() {
+  if (revealBusy) return;
+  const dlg = $('reveal');
+  stopConfetti();
+  revealTimers.forEach(clearTimeout);
+  revealTimers = [];
+  try { dlg.close(); } catch { dlg.removeAttribute('open'); }
+  if (waitingIdx().length) {
+    $('btnRoll').focus({ preventScroll: true });
+  } else {
+    $('hLog').scrollIntoView({ block: 'start', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+  }
+}
+
+/* ---------- Confetti for the top prize ---------- */
+let confRAF = 0;
+function stopConfetti() {
+  cancelAnimationFrame(confRAF);
+  const c = $('confetti');
+  const g = c.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, c.width, c.height);
+}
+function confetti() {
+  const c = $('confetti');
+  const r = c.getBoundingClientRect();
+  const d = Math.min(self.devicePixelRatio || 1, 2);
+  c.width = Math.round(r.width * d);
+  c.height = Math.round(r.height * d);
+  const g = c.getContext('2d');
+  g.setTransform(d, 0, 0, d, 0, 0);
+  const css = getComputedStyle(document.documentElement);
+  const colors = ['--vermilion', '--amber', '--foil', '--ink'].map(n => css.getPropertyValue(n).trim());
+  const parts = Array.from({ length: 170 }, (_, i) => ({
+    x: r.width / 2 + (Math.random() - 0.5) * r.width * 0.25,
+    y: r.height * 0.42,
+    vx: (Math.random() - 0.5) * 17,
+    vy: -Math.random() * 17 - 4,
+    w: 6 + Math.random() * 8,
+    h: 4 + Math.random() * 6,
+    a: Math.random() * 6.28,
+    va: (Math.random() - 0.5) * 0.4,
+    c: colors[i % colors.length],
+  }));
+  const t0 = performance.now(), life = 4200;
+  const frame = t => {
+    const age = t - t0;
+    g.clearRect(0, 0, r.width, r.height);
+    g.globalAlpha = Math.max(0, Math.min(1, (life - age) / 900));
+    for (const p of parts) {
+      p.vy += 0.42; p.vx *= 0.99;
+      p.x += p.vx; p.y += p.vy; p.a += p.va;
+      g.save();
+      g.translate(p.x, p.y);
+      g.rotate(p.a);
+      g.fillStyle = p.c;
+      g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      g.restore();
+    }
+    if (age < life) confRAF = requestAnimationFrame(frame);
+    else g.clearRect(0, 0, r.width, r.height);
+  };
+  confRAF = requestAnimationFrame(frame);
+}
+
+/* ---------- Results, reset, setup ---------- */
+function resultsText() {
+  const lines = S.picks.map((k, i) =>
+    `${i + 1}. ${S.names[k.p]}：${prizeLabel(S.prizes[S.deal[k.e]])}（${k.e + 1} 號）`);
+  return ['抽紅包結果', ...lines].join('\n');
+}
+function flash(btn, text) {
+  const keep = btn.dataset.label || btn.textContent;
+  btn.dataset.label = keep;
+  btn.textContent = text;
+  clearTimeout(btn._flash);
+  btn._flash = setTimeout(() => { btn.textContent = keep; }, 2000);
+}
+function confirmTwice(btn, armedText, fn) {   // in-page stand-in for a confirm box
+  if (btn.dataset.armed) {
+    clearTimeout(btn._arm);
+    delete btn.dataset.armed;
+    btn.textContent = btn.dataset.rest;
+    fn();
+    return;
+  }
+  btn.dataset.rest = btn.textContent;
+  btn.dataset.armed = '1';
+  btn.textContent = armedText;
+  btn._arm = setTimeout(() => {
+    delete btn.dataset.armed;
+    btn.textContent = btn.dataset.rest;
+  }, 4000);
+}
+const parseLines = v => v.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+
+function applySetup() {
+  const names = parseLines($('inNames').value);
+  const prizes = parseLines($('inPrizes').value);
+  const err = $('setupError');
+  const n = names.length, m = prizes.length;
+  if (n < 2) { err.textContent = '名單至少要 2 個人，一行寫一個名字。'; return; }
+  if (n > MAX_PEOPLE) { err.textContent = `名單有 ${n} 人，最多 ${MAX_PEOPLE} 人。請分成兩場來抽。`; return; }
+  if (m !== n) {
+    err.textContent = `名單有 ${n} 人，紅包有 ${m} 包。請` +
+      (m < n ? `再補 ${n - m} 包` : `刪掉 ${m - n} 包`) + '，讓兩邊一樣多。';
+    return;
+  }
+  err.textContent = '';
+  const go = () => {
+    lastResult = null;
+    S = fresh(names, prizes, S.sound, mode());
+    save();
+    render(true);
+    $('setup').open = false;
+    $('turnName').scrollIntoView({ block: 'center', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+  };
+  if (S.picks.length) confirmTwice($('btnApply'), '已有人開獎，再按一次就清空重來', go);
+  else go();
+}
+
+/* ---------- Events ---------- */
+$('btnRoll').addEventListener('click', () => roll());
+$('btnSkip').addEventListener('click', () => roll(S.current));
+$('waiting').addEventListener('click', ev => {
+  const b = ev.target.closest('.chip');
+  if (!b || rolling || clockRunning) return;
+  lastResult = null;
+  S.current = Number(b.dataset.p);
+  save();
+  render();
+  tone(988, 0.12);
+});
+$('wall').addEventListener('click', ev => {
+  const b = ev.target.closest('.env');
+  if (b && !b.disabled) pick(Number(b.dataset.env));
+});
+$('btnClock').addEventListener('click', () => (clockRunning ? clockStop() : clockStart()));
+document.querySelectorAll('input[name="mode"]').forEach(r => r.addEventListener('change', ev => {
+  if (rolling || clockRunning) { render(); return; }
+  S.mode = ev.target.value;
+  S.current = null;
+  lastResult = null;
+  save();
+  render();
+}));
+$('rvNext').addEventListener('click', closeReveal);
+$('reveal').addEventListener('cancel', ev => { ev.preventDefault(); closeReveal(); });
+
+$('btnCopy').addEventListener('click', () => {
+  const text = resultsText();
+  const fallback = () => {
+    const ta = $('copyFallback');
+    ta.hidden = false;
+    ta.value = text;
+    ta.focus();
+    ta.select();
+  };
+  try {
+    navigator.clipboard.writeText(text).then(() => flash($('btnCopy'), '已複製'), fallback);
+  } catch { fallback(); }
+});
+$('btnAgain').addEventListener('click', () => {
+  const go = () => {
+    lastResult = null;
+    S = fresh(S.names, S.prizes, S.sound, mode());
+    save();
+    render(true);
+  };
+  if (S.picks.length) confirmTwice($('btnAgain'), '再按一次，清空結果重來', go);
+  else { go(); flash($('btnAgain'), '已重新洗牌'); }
+});
+
+$('inNames').addEventListener('input', ev => { S.draftNames = ev.target.value; renderTally(); save(); });
+$('inPrizes').addEventListener('input', ev => { S.draftPrizes = ev.target.value; renderTally(); save(); });
+$('inSound').addEventListener('change', ev => { S.sound = ev.target.checked; save(); if (S.sound) tone(784, 0.12); });
+$('btnApply').addEventListener('click', applySetup);
+
+/* ---------- Boot ---------- */
+S = load() || fresh(DEFAULT_NAMES, DEFAULT_PRIZES);
+render(true);
+const hot = window.claude && window.claude.hot;
+if (hot) {
+  const restore = d => { if (valid(d)) { S = adoptPrizes(d); render(true); } };
+  if (hot.snapshot) hot.snapshot(() => S);
+  if (hot.ready) hot.ready(restore); else restore(hot.data);
+}
+})();
+</script>
+</body>
+</html>

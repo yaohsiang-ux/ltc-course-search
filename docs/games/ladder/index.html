@@ -1,0 +1,1365 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>爬階梯抽紅包</title>
+<meta name="claude:search" content="多人同樂的爬階梯紅包遊戲，也就是鬼腳圖。每個人先做一個自己的人物，可以換膚色、髮型、眼睛、鼻子、嘴巴、耳朵和配件，再選一條線當起點，並在梯子上加最多三條橫線。紅包金額排在梯子上方全程看得到，開爬後人物從下往上爬，遇到橫線就轉彎，藏起來的橫線爬到才出現，爬到哪包就拿哪包。方格紙手繪風格，有音效與紙花，名單與紅包金額可以修改。也可稱為爬梯子、阿彌陀籤、ghost leg、amidakuji、ladder lottery。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a ladder game drawn in brown ink on a sheet of graph paper. The vertical title and its seal sit on the left,
+   the ladder (envelopes on top, everyone's character at the bottom) fills the middle, the ledger sits on the right.
+   Single light theme by choice, in the organization's own colors: cream paper, brown ink,
+   the brand orange for envelopes and the main action, the brand gold as the highlighter. */
+:root {
+  --paper: #fbf6ee;          /* page (brand cream) */
+  --sheet: #ffffff;          /* cards, the ladder sheet */
+  --ink: #4b3621;            /* text, ladder lines (brand brown) */
+  --vermilion: #d65a31;      /* envelopes, primary action, seal (brand orange) */
+  --vermilion-lo: #b8481f;   /* envelope shade */
+  --gold: #fff2d3;           /* type on envelopes */
+  --amber: #e6af2e;          /* highlighter: the climbing trail, whose turn it is (brand gold) */
+  --muted: #756452;
+  --hairline: #e5dacc;
+  --font-display: "LXGW WenKai TC", "Kaiti TC", "BiauKai", "DFKai-SB", "KaiTi", serif;
+  --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--ink) 5%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--ink) 5%, transparent) 1px, transparent 1px);
+  background-size: 26px 26px;
+  color: var(--ink);
+  font: 400 1rem/1.6 var(--font-body);
+  min-height: 100%;
+}
+h1, h2, p, ul, ol { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+button, textarea, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+[hidden] { display: none !important; }
+svg.ava { display: block; width: 100%; height: auto; overflow: visible; }
+
+.page {
+  max-width: 1640px;
+  margin: 0 auto;
+  padding: 20px 16px 56px;
+  display: grid;
+  gap: 26px;
+}
+
+/* ---------- Banner ---------- */
+.banner { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.banner h1 { font: 700 3rem/1 var(--font-display); letter-spacing: .06em; }
+.seal {
+  display: grid; place-items: center;
+  width: 2.6em; height: 2.6em;
+  border-radius: 6px;
+  background: var(--vermilion);
+  color: var(--sheet);
+  font: 700 1rem/1.05 var(--font-display);
+  writing-mode: vertical-rl;
+  letter-spacing: .05em;
+  box-shadow: inset 0 0 0 2px var(--vermilion), inset 0 0 0 3.5px color-mix(in srgb, var(--sheet) 80%, transparent);
+  rotate: -4deg;
+}
+.banner p { color: var(--muted); font-size: .875rem; letter-spacing: .2em; }
+
+/* ---------- Step panel ---------- */
+.stage { display: grid; gap: 18px; min-width: 0; }
+.step {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px 18px;
+  align-items: center;
+  padding: 16px 18px;
+  background: var(--sheet);
+  border-radius: 16px;
+  box-shadow: 0 0 0 1px var(--hairline), 0 18px 28px -22px #4b362138;
+}
+.step-ava {
+  width: clamp(64px, 9vw, 92px);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--amber) 22%, var(--sheet));
+  box-shadow: 0 0 0 3px var(--amber);
+}
+.step-ava:disabled { cursor: default; }
+.eyebrow { font-size: .8125rem; letter-spacing: .22em; color: var(--muted); }
+.step-name { font: 700 clamp(2rem, 6vw, 3.25rem)/1.15 var(--font-display); overflow-wrap: anywhere; min-height: 1.15em; }
+.step-hint { font-size: .9375rem; min-height: 1.6em; max-width: 46em; }
+.step-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+.step-foot { grid-column: 1 / -1; display: flex; gap: 10px 14px; flex-wrap: wrap; align-items: center; }
+.pips { display: inline-flex; gap: 6px; align-items: center; font-size: .875rem; color: var(--muted); }
+.pips i { width: 22px; height: 6px; border-radius: 3px; background: var(--hairline); }
+.pips i.is-on { background: var(--vermilion); }
+
+.btn {
+  border: 0;
+  border-radius: 10px;
+  padding: 12px 20px;
+  font-weight: 700;
+  line-height: 1.2;
+  transition: transform .12s, box-shadow .12s, filter .12s;
+}
+.btn:disabled { opacity: .4; cursor: default; }
+.btn-main {
+  background: linear-gradient(180deg, #e1703a, var(--vermilion) 60%, #c95229);
+  color: var(--sheet);
+  font: 700 1.5rem/1.2 var(--font-display);
+  letter-spacing: .08em;
+  padding: 15px 30px;
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 #fff5, 0 5px 0 var(--vermilion-lo), 0 16px 22px -12px #b8481f88;
+}
+.btn-main:not(:disabled):hover { filter: brightness(1.07); }
+.btn-main:not(:disabled):active { transform: translateY(3px); box-shadow: inset 0 1px 0 #fff5, 0 2px 0 var(--vermilion-lo); }
+.btn-ghost {
+  background: var(--sheet);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 38%, transparent);
+  font-weight: 500;
+  font-size: .9375rem;
+}
+.btn-ghost:not(:disabled):hover { background: color-mix(in srgb, var(--ink) 7%, var(--sheet)); }
+.btn-small { padding: 8px 13px; font-size: .875rem; }
+
+/* ---------- Ladder ---------- */
+.ladder { display: grid; gap: 8px; min-width: 0; }
+.row { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+.row > * { justify-self: center; }
+
+.prize { display: grid; justify-items: center; gap: 4px; align-self: end; width: 94%; }
+.prize-who { width: min(100%, 40px); aspect-ratio: 1; border-radius: 50%; }
+.prize-who.is-set { background: var(--sheet); box-shadow: 0 0 0 2px var(--amber); }
+.prize-tag {
+  writing-mode: vertical-rl;
+  position: relative;
+  overflow: hidden;
+  min-height: 5.2em;
+  min-width: 1.9em;
+  max-width: 100%;
+  padding: 8px 3px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(175deg, #e1703a, var(--vermilion));
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--gold) 70%, transparent), 0 8px 10px -6px #4b36214a;
+  color: var(--gold);
+  font: 700 1.0625rem/1.15 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.prize-tag::before {          /* the envelope's flap */
+  content: "";
+  position: absolute;
+  left: -30%; right: -30%; top: -22%;
+  height: 46%;
+  border-radius: 50%;
+  background: #0000001c;
+  box-shadow: 0 1.5px 0 color-mix(in srgb, var(--gold) 60%, transparent);
+  pointer-events: none;
+}
+.prize.is-big .prize-tag { background: linear-gradient(170deg, #fff6df, #f0c95c); color: var(--vermilion-lo); box-shadow: inset 0 0 0 2px var(--vermilion), 0 8px 10px -6px #4b36214a; }
+.prize.is-taken .prize-tag { filter: grayscale(.75) opacity(.55); }
+.prize.is-landing .prize-tag { animation: land .5s cubic-bezier(.2, 1.6, .4, 1); }
+
+.ladder-body {
+  position: relative;
+  height: clamp(300px, 50vh, 480px);
+  border-radius: 14px;
+  background: var(--sheet);
+  box-shadow: 0 0 0 1px var(--hairline), 0 22px 30px -24px #4b362141;
+}
+.ladder-body.can-add { cursor: crosshair; }
+.ladder-body svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ladder-body line, .ladder-body polyline { vector-effect: non-scaling-stroke; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.pole { stroke: color-mix(in srgb, var(--ink) 72%, var(--sheet)); stroke-width: 3; }
+.rung { stroke: var(--ink); stroke-width: 3; opacity: 0; transition: opacity .2s; }
+.rung.is-shown { opacity: 1; }
+.rung.is-added { stroke: var(--vermilion); stroke-width: 4; opacity: 1; }
+.trail { stroke: var(--amber); stroke-width: 7; opacity: .3; }
+.trail.is-live { stroke-width: 9; opacity: .85; }
+.marker {
+  position: absolute;
+  width: clamp(40px, 5.4vw, 60px);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: var(--sheet);
+  box-shadow: 0 0 0 3px var(--amber), 0 10px 16px -6px #4b36215d;
+  pointer-events: none;
+}
+.fog {
+  position: absolute; inset: 0;
+  display: grid; place-items: center;
+  pointer-events: none;
+  font: 700 clamp(1rem, 3vw, 1.375rem)/1.5 var(--font-display);
+  color: color-mix(in srgb, var(--ink) 22%, transparent);
+  letter-spacing: .22em;
+  text-align: center;
+  padding: 0 14%;
+}
+
+.seat {
+  border: 0;
+  padding: 2px 0 4px;
+  background: transparent;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  align-self: start;
+  width: 96%;
+  border-radius: 10px;
+  transition: transform .15s;
+}
+.seat-ava {
+  display: grid; place-items: center;
+  width: min(100%, 62px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--sheet);
+  box-shadow: 0 0 0 1.5px var(--hairline);
+  font: 400 1.125rem/1 var(--font-body);
+  color: var(--muted);
+}
+.seat-name { writing-mode: vertical-rl; font: 700 .9375rem/1.15 var(--font-display); overflow-wrap: anywhere; max-width: 100%; }
+.seat.is-empty .seat-ava { background: transparent; box-shadow: none; border: 1.5px dashed color-mix(in srgb, var(--ink) 35%, transparent); }
+.seat.is-open .seat-ava { border-color: var(--vermilion); color: var(--vermilion); }
+.seat.is-open:hover .seat-ava { background: color-mix(in srgb, var(--vermilion) 10%, var(--sheet)); }
+.seat.is-current .seat-ava, .seat.is-active .seat-ava { box-shadow: 0 0 0 3px var(--amber); background: color-mix(in srgb, var(--amber) 20%, var(--sheet)); }
+.seat.can-climb:hover { transform: translateY(-4px); }
+.seat.is-done { opacity: .35; }
+.seat:disabled { cursor: default; }
+
+/* When each column is wide enough, names and envelopes read left to right. */
+.ladder.is-wide .seat-name { writing-mode: horizontal-tb; font-size: 1rem; line-height: 1.25; text-align: center; }
+.ladder.is-wide .prize-tag { writing-mode: horizontal-tb; min-height: 3.1em; width: 100%; padding: 8px 2px; font-size: 1.0625rem; text-align: center; }
+.ladder.is-wide .prize-tag.is-num { white-space: nowrap; overflow-wrap: normal; }
+
+/* ---------- Ledger ---------- */
+.side { display: grid; gap: 26px; align-content: start; min-width: 0; }
+.side h2 {
+  font: 700 1.25rem/1.3 var(--font-display);
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--ink);
+  margin-bottom: 10px;
+}
+.side h2 span { font: 500 .875rem var(--font-body); color: var(--muted); font-variant-numeric: tabular-nums; }
+.log li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px dashed var(--hairline);
+  font-variant-numeric: tabular-nums;
+}
+.log .who { overflow-wrap: anywhere; }
+.log .amt { font: 700 1.0625rem var(--font-display); text-align: right; overflow-wrap: anywhere; max-width: 9em; }
+.log li.is-big .amt { color: var(--vermilion); }
+.log-empty { color: var(--muted); font-size: .875rem; }
+.steps-list { display: grid; gap: 6px; font-size: .9375rem; counter-reset: s; }
+.steps-list li { display: grid; grid-template-columns: 1.6em minmax(0, 1fr); gap: 6px; color: var(--muted); }
+.steps-list li::before { counter-increment: s; content: counter(s); font: 700 1rem var(--font-display); }
+.steps-list li.is-now { color: var(--ink); }
+.steps-list li.is-now::before { color: var(--vermilion); }
+.side-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.copy-fallback, .field textarea {
+  width: 100%;
+  background: var(--sheet);
+  border: 1.5px solid color-mix(in srgb, var(--ink) 35%, transparent);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: .9375rem;
+  line-height: 1.55;
+}
+.copy-fallback { margin-top: 10px; min-height: 9em; }
+.setup { border-top: 1px solid var(--hairline); padding-top: 14px; }
+.setup summary { cursor: pointer; font: 700 1.125rem var(--font-display); }
+.setup-body { display: grid; gap: 14px; margin-top: 14px; }
+.setup-note { font-size: .875rem; color: var(--muted); }
+.setup-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.field { display: grid; gap: 6px; min-width: 0; }
+.field label { font-size: .875rem; font-weight: 500; }
+.field textarea { resize: vertical; }
+.field .tally { font-size: .8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.setup-error { color: var(--vermilion-lo); font-size: .875rem; font-weight: 700; }
+.setup-error:empty { display: none; }
+.check { display: flex; gap: 8px; align-items: center; font-size: .9375rem; }
+.check input { width: 18px; height: 18px; accent-color: var(--vermilion); }
+
+/* ---------- Sheets: character maker, result ---------- */
+dialog.sheet {
+  position: fixed;
+  inset: 0;
+  width: 100%; height: 100%;
+  max-width: none; max-height: none;
+  margin: 0;
+  padding: 20px 16px;
+  border: 0;
+  background: color-mix(in srgb, var(--paper) 96%, transparent);
+  color: var(--ink);
+  overflow: auto;
+}
+dialog.sheet::backdrop { background: transparent; }
+dialog.sheet[open] { display: grid; justify-items: center; align-items: safe center; }
+.confetti { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+.mk { display: grid; gap: 14px; justify-items: center; width: min(100%, 640px); text-align: center; }
+.mk-who { font: 700 clamp(1.75rem, 6vw, 2.5rem)/1.2 var(--font-display); overflow-wrap: anywhere; }
+.mk-ava { width: clamp(140px, 34vw, 200px); aspect-ratio: 1; border-radius: 50%; background: var(--sheet); box-shadow: 0 0 0 4px var(--amber), 0 20px 30px -18px #4b36214a; }
+.mk-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; width: 100%; }
+.mk-row {
+  display: grid;
+  grid-template-columns: 3.2em 40px minmax(0, 1fr) 40px;
+  align-items: center;
+  gap: 4px;
+  background: var(--sheet);
+  border-radius: 10px;
+  padding: 5px 6px;
+  box-shadow: 0 0 0 1px var(--hairline);
+}
+.mk-label { font-size: .8125rem; color: var(--muted); text-align: left; padding-left: 4px; }
+.mk-val { font: 700 1.0625rem/1.2 var(--font-display); overflow-wrap: anywhere; }
+.mk-row button {
+  width: 40px; height: 40px;
+  border: 0; border-radius: 8px;
+  background: color-mix(in srgb, var(--ink) 8%, var(--sheet));
+  font: 700 1.25rem/1 var(--font-body);
+}
+.mk-row button:hover { background: color-mix(in srgb, var(--ink) 16%, var(--sheet)); }
+.mk-actions { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; align-items: center; }
+
+.rs { position: relative; display: grid; gap: 12px; justify-items: center; text-align: center; max-width: 100%; }
+.rs-ava { width: clamp(110px, 26vw, 160px); aspect-ratio: 1; border-radius: 50%; background: var(--sheet); box-shadow: 0 0 0 4px var(--amber), 0 20px 30px -18px #4b36214a; }
+.rs-who { font: 700 clamp(2rem, 8vw, 3rem)/1.15 var(--font-display); overflow-wrap: anywhere; }
+.rs-got { color: var(--muted); letter-spacing: .3em; font-size: .9375rem; }
+.rs-slip {
+  background: linear-gradient(175deg, #e1703a, var(--vermilion));
+  box-shadow: inset 0 0 0 2px var(--gold), 0 26px 36px -20px #b8481f88;
+  border-radius: 14px;
+  padding: clamp(20px, 5vw, 34px) clamp(28px, 9vw, 68px);
+  animation: land .6s cubic-bezier(.2, 1.6, .4, 1);
+}
+.rs-amt { font: 700 clamp(3rem, 14vw, 6rem)/1.05 var(--font-display); color: var(--gold); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.rs-amt.is-text { font-size: clamp(2rem, 9vw, 3.5rem); }
+.rs-note { font: 700 1.5rem/1.3 var(--font-display); color: var(--vermilion); min-height: 1.3em; }
+dialog.sheet.is-big .rs-slip { background: linear-gradient(165deg, #fff6df, #f0c95c); box-shadow: inset 0 0 0 3px var(--vermilion), 0 26px 36px -20px #b8481f77; }
+dialog.sheet.is-big .rs-amt { color: var(--vermilion-lo); }
+
+@keyframes land { 0% { transform: scale(.5) rotate(-6deg); } 100% { transform: none; } }
+
+@media (min-width: 1040px) {
+  .page {
+    grid-template-columns: auto minmax(0, 1fr) 304px;
+    gap: 34px;
+    padding: 34px 32px 64px;
+    align-items: start;
+  }
+  .banner {
+    writing-mode: vertical-rl;
+    position: sticky;
+    top: 34px;
+    flex-wrap: nowrap;
+    gap: 16px;
+    align-items: center;
+  }
+  .banner h1 { font-size: clamp(4.5rem, 7vw, 6.5rem); letter-spacing: .1em; }
+  .seal { writing-mode: vertical-rl; font-size: 1.25rem; }
+}
+@media (max-width: 620px) {
+  .step { grid-template-columns: auto minmax(0, 1fr); }
+  .step-actions { grid-column: 1 / -1; justify-content: stretch; }
+  .step-actions .btn-main { flex: 1; }
+  .mk-rows { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="banner">
+    <h1>爬階梯</h1>
+    <span class="seal" aria-hidden="true">紅包</span>
+    <p id="subtitle">12 人，爬到哪包拿哪包</p>
+  </header>
+
+  <main class="stage">
+    <section class="step" aria-labelledby="stepLabel">
+      <button type="button" class="step-ava" id="stepAva" aria-label="修改人物"></button>
+      <div>
+        <p class="eyebrow" id="stepLabel"></p>
+        <p class="step-name" id="stepName" aria-live="polite"></p>
+        <p class="step-hint" id="stepHint"></p>
+      </div>
+      <div class="step-actions">
+        <button type="button" class="btn btn-main" id="btnMain"></button>
+      </div>
+      <div class="step-foot" id="stepFoot">
+        <button type="button" class="btn btn-ghost btn-small" id="btnAvatar">做人物</button>
+        <span class="pips" id="pips"></span>
+        <button type="button" class="btn btn-ghost btn-small" id="btnUndo">收回上一條橫線</button>
+        <button type="button" class="btn btn-ghost btn-small" id="btnAuto">剩下的人自動完成</button>
+      </div>
+    </section>
+
+    <section class="ladder" id="ladder" aria-label="梯子">
+      <div class="row" id="prizes"></div>
+      <div class="ladder-body" id="body">
+        <svg id="svg" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div class="fog" id="fog"></div>
+        <div class="marker" id="marker" hidden></div>
+      </div>
+      <div class="row" id="seats"></div>
+    </section>
+  </main>
+
+  <aside class="side">
+    <section aria-labelledby="hHow">
+      <h2 id="hHow">怎麼玩</h2>
+      <ol class="steps-list" id="howList">
+        <li>每個人輪流上來：做自己的人物、在梯子下方選一條線當起點、在梯子上加最多 3 條橫線。</li>
+        <li>全部就緒後開爬，人物從下往上爬，遇到橫線就轉彎。原本的橫線藏起來了，爬到才會出現。</li>
+        <li>爬到上面哪一包紅包，就拿那一包。</li>
+      </ol>
+    </section>
+
+    <section aria-labelledby="hLog">
+      <h2 id="hLog">誰拿到什麼 <span id="progress">0 / 12</span></h2>
+      <p class="log-empty" id="logEmpty">還沒有人開爬。</p>
+      <ol class="log" id="log"></ol>
+      <div class="side-actions">
+        <button type="button" class="btn btn-ghost btn-small" id="btnCopy">複製結果</button>
+        <button type="button" class="btn btn-ghost btn-small" id="btnAgain">換一座梯子重來</button>
+      </div>
+      <textarea class="copy-fallback" id="copyFallback" aria-label="結果文字" readonly hidden></textarea>
+    </section>
+
+    <details class="setup" id="setup">
+      <summary>改名單與紅包金額</summary>
+      <div class="setup-body">
+        <p class="setup-note">一行一個。目前是範例，請換成真實姓名與金額。金額最高的那包會當作頭獎；也可以填文字，例如「下午茶一份」。套用後會換一座新梯子，人物也會重來。</p>
+        <div class="setup-cols">
+          <div class="field">
+            <label for="inNames">名單</label>
+            <textarea id="inNames" rows="12" spellcheck="false" autocomplete="off"></textarea>
+            <span class="tally" id="namesTally"></span>
+          </div>
+          <div class="field">
+            <label for="inPrizes">紅包內容</label>
+            <textarea id="inPrizes" rows="12" spellcheck="false" autocomplete="off"></textarea>
+            <span class="tally" id="prizesTally"></span>
+          </div>
+        </div>
+        <p class="setup-error" id="setupError" role="alert"></p>
+        <div class="side-actions" style="margin-top:0">
+          <button type="button" class="btn btn-main" id="btnApply" style="font-size:1.125rem;padding:11px 20px">套用並換新梯子</button>
+        </div>
+        <label class="check"><input type="checkbox" id="inSound"> 開啟音效</label>
+      </div>
+    </details>
+  </aside>
+</div>
+
+<dialog class="sheet" id="maker" aria-labelledby="mkWho">
+  <div class="mk">
+    <p class="eyebrow">做你的人物</p>
+    <p class="mk-who" id="mkWho"></p>
+    <div class="mk-ava" id="mkAva"></div>
+    <div class="mk-rows" id="mkRows"></div>
+    <div class="mk-actions">
+      <button type="button" class="btn btn-ghost" id="mkRandom">隨機換一個</button>
+      <button type="button" class="btn btn-main" id="mkDone">好了</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="sheet" id="result" aria-labelledby="rsWho">
+  <canvas class="confetti" id="confetti" aria-hidden="true"></canvas>
+  <div class="rs">
+    <div class="rs-ava" id="rsAva"></div>
+    <p class="rs-who" id="rsWho"></p>
+    <p class="rs-got">爬到了</p>
+    <div class="rs-slip"><p class="rs-amt" id="rsAmt"></p></div>
+    <p class="rs-note" id="rsNote" aria-live="assertive"></p>
+    <button type="button" class="btn btn-main" id="rsNext">下一位開爬</button>
+  </div>
+</dialog>
+
+<script>
+(() => {
+'use strict';
+
+const $ = id => document.getElementById(id);
+const SVGNS = 'http://www.w3.org/2000/svg';
+const KEY = 'ladder-hongbao-v2';
+const DEFAULT_NAMES = Array.from({ length: 12 }, (_, i) => `參加者 ${i + 1}`);
+const DEFAULT_PRIZES = ['3600', '2200', '1800', '1200', '1200', '1000', '1000', '1000', '1000', '1000', '1000', '1000'];
+/* The amounts the page used to start with. A saved game that still holds them untouched,
+   with no envelope opened yet, moves to the current amounts. */
+const OLD_PRIZES = ['2000', '1000', '1000', '600', '600', '600', '300', '300', '300', '300', '300', '300'];
+function adoptPrizes(s, opened) {
+  const same = s.prizes.length === OLD_PRIZES.length && s.prizes.every((x, i) => String(x) === OLD_PRIZES[i]);
+  const draft = s.draftPrizes == null || s.draftPrizes === OLD_PRIZES.join('\n');
+  if (same && draft && !opened) {
+    s.prizes = DEFAULT_PRIZES.slice();
+    s.draftPrizes = DEFAULT_PRIZES.join('\n');
+  }
+  return s;
+}
+const MAX_PEOPLE = 20;
+const LEVELS = 20;        // even levels hold the hidden rungs, odd levels the ones players add
+const MY_RUNGS = 3;       // rungs each player may add
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+/* ---------- Randomness: unbiased, from the browser's secure generator ---------- */
+function randInt(n) {
+  if (!(self.crypto && crypto.getRandomValues)) return Math.floor(Math.random() * n);
+  const limit = Math.floor(0x100000000 / n) * n;
+  const buf = new Uint32Array(1);
+  do { crypto.getRandomValues(buf); } while (buf[0] >= limit);
+  return buf[0] % n;
+}
+function shuffled(n) {
+  const a = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) {
+    const j = randInt(i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/* ---------- Characters ---------- */
+const SKIN = ['#ffe3cc', '#f7cfa8', '#e3ad7e', '#bd8055', '#8d5c3d'];
+const HAIRC = ['#231d1c', '#5b3a23', '#a5672e', '#dcb65b', '#9a9ca6', '#c63a2c', '#3a69b8', '#8b52ae', '#e58bb0'];
+const PARTS = [
+  { key: 'skin', label: '膚色', names: ['白皙', '自然', '小麥', '古銅', '深色'] },
+  { key: 'hair', label: '髮型', names: ['短髮', '妹妹頭', '包包頭', '雙馬尾', '刺蝟頭', '光頭', '捲捲頭', '長直髮', '旁分'] },
+  { key: 'hc', label: '髮色', names: ['黑', '深棕', '淺棕', '金', '銀灰', '紅', '藍', '紫', '粉'] },
+  { key: 'eyes', label: '眼睛', names: ['豆豆眼', '大眼睛', '笑瞇瞇', '睡眼', '眨眼', '星星眼'] },
+  { key: 'nose', label: '鼻子', names: ['小鼻子', '勾勾鼻', '圓鼻子', '紅鼻子', '豬鼻子'] },
+  { key: 'mouth', label: '嘴巴', names: ['微笑', '大笑', '驚訝', '吐舌頭', '一字嘴', '貓咪嘴', '紅唇'] },
+  { key: 'ears', label: '耳朵', names: ['圓耳', '招風耳', '精靈耳', '貓耳', '兔耳'] },
+  { key: 'acc', label: '配件', names: ['不戴', '圓眼鏡', '墨鏡', '蝴蝶結', '鴨舌帽', '腮紅', '耳環', '小花', '鬍子', '皇冠'] },
+];
+const randomAvatar = () => Object.fromEntries(PARTS.map(p => [p.key, randInt(p.names.length)]));
+const fixAvatar = a => Object.fromEntries(PARTS.map(p => {
+  const v = a && Number.isInteger(a[p.key]) ? a[p.key] : 0;
+  return [p.key, Math.min(p.names.length - 1, Math.max(0, v))];
+}));
+
+function avatarSVG(a) {
+  const sk = SKIN[a.skin], hc = HAIRC[a.hc], ink = '#3b2a1a', line = '#00000026';
+  const star = (x, y) => `<path d="M${x} ${y - 6.5}L${x + 1.9} ${y - 1.9}L${x + 6.5} ${y}L${x + 1.9} ${y + 1.9}L${x} ${y + 6.5}L${x - 1.9} ${y + 1.9}L${x - 6.5} ${y}L${x - 1.9} ${y - 1.9}Z" fill="${ink}"/>`;
+  const arc = x => `<path d="M${x - 5.5} 56Q${x} 49 ${x + 5.5} 56" fill="none" stroke="${ink}" stroke-width="2.6" stroke-linecap="round"/>`;
+  const cap = `<path d="M23 53C21 26 39 19 50 19C61 19 79 26 77 53C72 41 63 36 50 36C37 36 28 41 23 53Z" fill="${hc}"/>`;
+  const o = [];
+
+  // hair that sits behind the head
+  if (a.hair === 1) o.push(`<path d="M19 56C19 19 81 19 81 56L81 80C81 87 71 87 70 80L70 50L30 50L30 80C29 87 19 87 19 80Z" fill="${hc}"/>`);
+  if (a.hair === 2) o.push(`<circle cx="50" cy="14" r="11" fill="${hc}"/>`);
+  if (a.hair === 3) o.push(`<ellipse cx="14" cy="64" rx="8" ry="17" fill="${hc}"/><ellipse cx="86" cy="64" rx="8" ry="17" fill="${hc}"/>`);
+  if (a.hair === 7) o.push(`<path d="M19 54C19 17 81 17 81 54L84 96L64 96L64 56L36 56L36 96L16 96Z" fill="${hc}"/>`);
+
+  // ears
+  if (a.ears === 0) o.push(`<circle cx="22" cy="59" r="6.5" fill="${sk}" stroke="${line}"/><circle cx="78" cy="59" r="6.5" fill="${sk}" stroke="${line}"/>`);
+  if (a.ears === 1) o.push(`<ellipse cx="18" cy="57" rx="10" ry="11.5" fill="${sk}" stroke="${line}"/><ellipse cx="82" cy="57" rx="10" ry="11.5" fill="${sk}" stroke="${line}"/><ellipse cx="18" cy="57" rx="5" ry="6.5" fill="#00000012"/><ellipse cx="82" cy="57" rx="5" ry="6.5" fill="#00000012"/>`);
+  if (a.ears === 2) o.push(`<path d="M28 66L5 41L30 50Z" fill="${sk}" stroke="${line}" stroke-linejoin="round"/><path d="M72 66L95 41L70 50Z" fill="${sk}" stroke="${line}" stroke-linejoin="round"/>`);
+
+  // head
+  o.push(`<ellipse cx="50" cy="57" rx="27" ry="29" fill="${sk}" stroke="${line}"/>`);
+  if (a.acc === 5) o.push(`<circle cx="32" cy="67" r="5.5" fill="#ff7f7f" opacity=".5"/><circle cx="68" cy="67" r="5.5" fill="#ff7f7f" opacity=".5"/>`);
+
+  // eyes
+  if (a.eyes === 0) o.push(`<circle cx="40" cy="55" r="3.2" fill="${ink}"/><circle cx="60" cy="55" r="3.2" fill="${ink}"/>`);
+  if (a.eyes === 1) o.push([40, 60].map(x => `<circle cx="${x}" cy="55" r="6.8" fill="#fff" stroke="${ink}" stroke-width="1.6"/><circle cx="${x + 0.6}" cy="55.6" r="3.8" fill="${ink}"/><circle cx="${x + 2}" cy="53.8" r="1.4" fill="#fff"/>`).join(''));
+  if (a.eyes === 2) o.push(arc(40) + arc(60));
+  if (a.eyes === 3) o.push(`<path d="M34.5 55L45.5 55M54.5 55L65.5 55" stroke="${ink}" stroke-width="2.6" stroke-linecap="round"/><path d="M36 58Q40 61 44 58M56 58Q60 61 64 58" fill="none" stroke="${ink}" stroke-width="1.2" opacity=".5"/>`);
+  if (a.eyes === 4) o.push(`<circle cx="40" cy="55" r="3.2" fill="${ink}"/>` + arc(60));
+  if (a.eyes === 5) o.push(star(40, 55) + star(60, 55));
+
+  // nose
+  if (a.nose === 0) o.push(`<circle cx="50" cy="63.5" r="1.7" fill="#0000004d"/>`);
+  if (a.nose === 1) o.push(`<path d="M50.5 58L47 65.5L52 65.5" fill="none" stroke="#00000066" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`);
+  if (a.nose === 2) o.push(`<ellipse cx="50" cy="63.5" rx="4.6" ry="3.6" fill="#00000026"/>`);
+  if (a.nose === 3) o.push(`<circle cx="50" cy="63.5" r="5.4" fill="#e2452f"/><circle cx="48.2" cy="61.8" r="1.5" fill="#fff" opacity=".8"/>`);
+  if (a.nose === 4) o.push(`<ellipse cx="50" cy="63.5" rx="7.2" ry="5" fill="#f4a6a6" stroke="#0000001f"/><circle cx="47.4" cy="63.5" r="1.3" fill="#b85c5c"/><circle cx="52.6" cy="63.5" r="1.3" fill="#b85c5c"/>`);
+
+  // mouth
+  if (a.mouth === 0) o.push(`<path d="M42 72Q50 80 58 72" fill="none" stroke="${ink}" stroke-width="2.6" stroke-linecap="round"/>`);
+  if (a.mouth === 1) o.push(`<path d="M40 71Q50 87 60 71Z" fill="#8a2620" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round"/><path d="M43 72.2L57 72.2L55.6 75L44.4 75Z" fill="#fff"/>`);
+  if (a.mouth === 2) o.push(`<ellipse cx="50" cy="75" rx="4.2" ry="5.2" fill="#8a2620" stroke="${ink}" stroke-width="1.4"/>`);
+  if (a.mouth === 3) o.push(`<path d="M42 72Q50 79 58 72" fill="none" stroke="${ink}" stroke-width="2.6" stroke-linecap="round"/><path d="M46.5 75.5Q50 86 53.5 75.5Z" fill="#ef7d7d" stroke="${ink}" stroke-width="1.4" stroke-linejoin="round"/>`);
+  if (a.mouth === 4) o.push(`<path d="M43 74.5L57 74.5" stroke="${ink}" stroke-width="2.6" stroke-linecap="round"/>`);
+  if (a.mouth === 5) o.push(`<path d="M41.5 72Q45.8 78 50 72Q54.2 78 58.5 72" fill="none" stroke="${ink}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`);
+  if (a.mouth === 6) o.push(`<path d="M43 74Q46.5 70 50 72.6Q53.5 70 57 74Q50 80.5 43 74Z" fill="#d3321f"/>`);
+  if (a.acc === 8) o.push(`<path d="M38 68.5Q44 63.5 50 67.5Q56 63.5 62 68.5Q56 72.5 50 69.6Q44 72.5 38 68.5Z" fill="${hc}"/>`);
+
+  // hair in front
+  if (a.hair === 0 || a.hair === 2 || a.hair === 3) o.push(cap);
+  if (a.hair === 1) o.push(`<path d="M23 52C22 26 39 20 50 20C61 20 78 26 77 52C67 45 58 43 50 43C42 43 33 45 23 52Z" fill="${hc}"/>`);
+  if (a.hair === 4) o.push(`<path d="M21 50L25 27L32 38L37 18L44 33L50 13L56 33L63 18L68 38L75 27L79 50C71 41 61 38 50 38C39 38 29 41 21 50Z" fill="${hc}" stroke="${hc}" stroke-width="1.5" stroke-linejoin="round"/>`);
+  if (a.hair === 5) o.push(`<path d="M36 33Q42 27 50 27" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".55"/>`);
+  if (a.hair === 6) o.push([[29, 36, 10.5], [41, 27, 11.5], [59, 27, 11.5], [71, 36, 10.5], [23, 48, 8], [77, 48, 8], [50, 23, 10]].map(c => `<circle cx="${c[0]}" cy="${c[1]}" r="${c[2]}" fill="${hc}"/>`).join(''));
+  if (a.hair === 7) o.push(`<path d="M23 54C22 28 39 19 50 19C61 19 78 28 77 54C72 41 62 33 50 31C38 33 28 41 23 54Z" fill="${hc}"/>`);
+  if (a.hair === 8) o.push(`<path d="M22 52C19 27 42 16 57 19C71 21 81 33 78 52C75 43 70 36 62 33C51 41 36 41 22 52Z" fill="${hc}"/>`);
+
+  // animal ears sit on top of the hair
+  if (a.ears === 3) o.push(`<path d="M27 37L23 8L47 24Z" fill="${hc}" stroke="${hc}" stroke-width="2" stroke-linejoin="round"/><path d="M30 30L28 15L40 23.5Z" fill="#f7a9b4"/><path d="M73 37L77 8L53 24Z" fill="${hc}" stroke="${hc}" stroke-width="2" stroke-linejoin="round"/><path d="M70 30L72 15L60 23.5Z" fill="#f7a9b4"/>`);
+  if (a.ears === 4) o.push(`<g transform="rotate(-9 37 30)"><ellipse cx="37" cy="14" rx="7" ry="16" fill="#fff" stroke="${line}"/><ellipse cx="37" cy="15" rx="3.2" ry="10.5" fill="#f7a9b4"/></g><g transform="rotate(9 63 30)"><ellipse cx="63" cy="14" rx="7" ry="16" fill="#fff" stroke="${line}"/><ellipse cx="63" cy="15" rx="3.2" ry="10.5" fill="#f7a9b4"/></g>`);
+
+  // accessories
+  if (a.acc === 1) o.push(`<circle cx="40" cy="55" r="8.6" fill="#ffffff40" stroke="${ink}" stroke-width="2.2"/><circle cx="60" cy="55" r="8.6" fill="#ffffff40" stroke="${ink}" stroke-width="2.2"/><path d="M48.6 55L51.4 55M31.4 54L24 52M68.6 54L76 52" stroke="${ink}" stroke-width="2.2" stroke-linecap="round"/>`);
+  if (a.acc === 2) o.push(`<rect x="29.5" y="48.5" width="19" height="12" rx="4.5" fill="#1b1b1f"/><rect x="51.5" y="48.5" width="19" height="12" rx="4.5" fill="#1b1b1f"/><path d="M48 52L52 52M29.5 52L23 50.5M70.5 52L77 50.5" stroke="#1b1b1f" stroke-width="2.4" stroke-linecap="round"/><path d="M33 51.5L38 51.5" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".6"/>`);
+  if (a.acc === 3) o.push(`<path d="M50 23L33 13L33 33Z" fill="#d3321f"/><path d="M50 23L67 13L67 33Z" fill="#d3321f"/><circle cx="50" cy="23" r="5" fill="#a01b12"/>`);
+  if (a.acc === 4) o.push(`<path d="M21 43C21 12 79 12 79 43Z" fill="#2f6fdf"/><path d="M47 43L96 43C93 51 62 51 47 47Z" fill="#2459b8"/><circle cx="50" cy="17" r="3.2" fill="#2459b8"/>`);
+  if (a.acc === 6) o.push(`<circle cx="21" cy="69" r="3.4" fill="#f1c44f" stroke="#b88a22"/><circle cx="79" cy="69" r="3.4" fill="#f1c44f" stroke="#b88a22"/>`);
+  if (a.acc === 7) o.push([[0, -6.2], [5.9, -1.9], [3.6, 5], [-3.6, 5], [-5.9, -1.9]].map(d => `<circle cx="${73 + d[0]}" cy="${31 + d[1]}" r="4.6" fill="#f58fb0"/>`).join('') + `<circle cx="73" cy="31" r="3.4" fill="#f6d14a"/>`);
+  if (a.acc === 9) o.push(`<path d="M34 25L37 7L45 18L50 4L55 18L63 7L66 25Z" fill="#f1c44f" stroke="#b88a22" stroke-width="1.4" stroke-linejoin="round"/><circle cx="50" cy="18" r="2.4" fill="#d3321f"/>`);
+
+  return `<svg class="ava" viewBox="0 0 100 100" aria-hidden="true">${o.join('')}</svg>`;
+}
+
+/* ---------- State ----------
+   deal[c]    = index into prizes for the envelope above pole c
+   seats[c]   = person standing at the foot of pole c, or null
+   avatars[p] = that person's character
+   rungs      = [{ l: level counted from the bottom, c: gap between pole c and c + 1, u: person who added it, or null }]
+   turn       = how many people have finished getting ready (people take turns in list order)
+   climbed    = [{ p, end }] in climbing order; end is the pole the person arrived at
+   phase      = 'join' | 'climb' */
+let S;
+function makeRungs(n) {
+  const rungs = [];
+  const has = (l, c) => rungs.some(g => g.l === l && g.c === c);
+  const free = (l, c) => !has(l, c) && !has(l, c - 1) && !has(l, c + 1);
+  for (let l = 0; l < LEVELS; l += 2) {
+    for (let c = 0; c < n - 1; c++) {
+      if (free(l, c) && randInt(100) < 34) rungs.push({ l, c, u: null });
+    }
+  }
+  for (let c = 0; c < n - 1; c++) {            // every gap gets at least two rungs
+    let count = rungs.filter(g => g.c === c).length;
+    for (const k of shuffled(LEVELS / 2)) {
+      if (count >= 2) break;
+      if (free(k * 2, c)) { rungs.push({ l: k * 2, c, u: null }); count++; }
+    }
+  }
+  return rungs;
+}
+function fresh(names, prizes, keep = {}) {
+  const n = names.length;
+  return {
+    v: 2, names, prizes,
+    deal: shuffled(n),
+    seats: Array(n).fill(null),
+    avatars: names.map(() => randomAvatar()),
+    rungs: makeRungs(n),
+    turn: 0, climbed: [], phase: 'join',
+    sound: keep.sound !== false,
+    draftNames: names.join('\n'), draftPrizes: prizes.join('\n'),
+  };
+}
+function valid(s) {
+  if (!s || s.v !== 2) return false;
+  const { names, prizes, deal, seats, avatars, rungs, climbed } = s;
+  if (![names, prizes, deal, seats, avatars, rungs, climbed].every(Array.isArray)) return false;
+  const n = names.length;
+  if (n < 2 || prizes.length !== n || deal.length !== n || seats.length !== n || avatars.length !== n) return false;
+  const idx = x => Number.isInteger(x) && x >= 0 && x < n;
+  const distinct = a => new Set(a).size === a.length;
+  if (!deal.every(idx) || !distinct(deal)) return false;
+  const seated = seats.filter(x => x !== null);
+  if (!seated.every(idx) || !distinct(seated)) return false;
+  if (!rungs.every(g => g && Number.isInteger(g.l) && g.l >= 0 && g.l < LEVELS && Number.isInteger(g.c) && g.c >= 0 && g.c < n - 1 && (g.u === null || idx(g.u)))) return false;
+  const keys = new Set(rungs.map(g => g.l + ':' + g.c));
+  if (keys.size !== rungs.length) return false;
+  if (rungs.some(g => keys.has(g.l + ':' + (g.c + 1)))) return false;       // no two rungs side by side
+  if (!climbed.every(k => k && idx(k.p) && idx(k.end))) return false;
+  if (!distinct(climbed.map(k => k.p)) || !distinct(climbed.map(k => k.end))) return false;
+  if (!['join', 'climb'].includes(s.phase)) return false;
+  if (!Number.isInteger(s.turn) || s.turn < 0 || s.turn > n) return false;
+  if (s.phase === 'climb' && seated.length !== n) return false;
+  if (s.phase === 'join' && (climbed.length || s.turn >= n)) return false;
+  s.avatars = avatars.map(fixAvatar);
+  return true;
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* storage may be unavailable */ }
+}
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    return valid(s) ? adoptPrizes(s, s.climbed.length) : null;
+  } catch { return null; }
+}
+
+const N = () => S.names.length;
+const waiting = () => {
+  const done = new Set(S.climbed.map(k => k.p));
+  return S.names.map((_, i) => i).filter(i => !done.has(i));
+};
+const allDone = () => S.climbed.length === N();
+const myRungs = p => S.rungs.filter(g => g.u === p).length;
+const poleOf = p => S.seats.indexOf(p);
+
+/* ---------- Ladder geometry (viewBox units: each pole is 100 wide, the ladder 1000 tall; level 0 is the lowest) ---------- */
+const X = c => (c + 0.5) * 100;
+const Y = l => (l < 0 ? 1000 : l >= LEVELS ? 0 : 940 - (l + 0.5) * (880 / LEVELS));
+function pathFrom(col) {
+  const at = new Map(S.rungs.map((g, i) => [g.l + ':' + g.c, i]));
+  const pts = [[X(col), Y(-1)]];
+  const cross = [];           // rung index crossed when leaving point i
+  let c = col;
+  for (let l = 0; l < LEVELS; l++) {
+    let next = null, rung;
+    if (at.has(l + ':' + c)) { next = c + 1; rung = at.get(l + ':' + c); }
+    else if (at.has(l + ':' + (c - 1))) { next = c - 1; rung = at.get(l + ':' + (c - 1)); }
+    if (next === null) continue;
+    pts.push([X(c), Y(l)]);
+    cross[pts.length - 1] = rung;
+    pts.push([X(next), Y(l)]);
+    c = next;
+  }
+  pts.push([X(c), Y(LEVELS)]);
+  return { pts, cross, end: c };
+}
+
+/* ---------- Prizes ---------- */
+function prizeValue(t) {
+  const c = String(t).replace(/NT\$?|[\s,，$＄元]/gi, '');
+  return /^\d+(\.\d+)?$/.test(c) ? Number(c) : null;
+}
+function prizeLabel(t) {
+  const v = prizeValue(t);
+  return v === null ? String(t) : '$' + v.toLocaleString('en-US');
+}
+function bigSet(prizes) {       // indexes of the top prize; empty when every envelope is equal or none is a number
+  const vals = prizes.map(prizeValue);
+  const nums = vals.filter(v => v !== null);
+  if (!nums.length) return new Set();
+  const max = Math.max(...nums);
+  if (vals.every(v => v === max)) return new Set();
+  return new Set(vals.flatMap((v, i) => (v === max ? [i] : [])));
+}
+
+/* ---------- Sound ---------- */
+let actx = null;
+function tone(freq, dur = 0.05, when = 0, type = 'triangle', vol = 0.1) {
+  if (!S.sound) return;
+  try {
+    actx = actx || new (self.AudioContext || self.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    const t = actx.currentTime + when;
+    const o = actx.createOscillator();
+    const g = actx.createGain();
+    o.type = type;
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(actx.destination);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+  } catch { /* audio refused: play silently */ }
+}
+const fanfare = () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, 0.26, i * 0.1, 'triangle', 0.13));
+
+/* ---------- Rendering ---------- */
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function svgEl(tag, cls, attrs) {
+  const e = document.createElementNS(SVGNS, tag);
+  if (cls) e.setAttribute('class', cls);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  return e;
+}
+function avaEl(p, cls) {            // avatarSVG builds markup from numbers only, never from names
+  const box = el('span', cls);
+  box.innerHTML = avatarSVG(S.avatars[p]);
+  return box;
+}
+const ptsAttr = pts => pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+
+let climbing = null;        // person whose character is on the ladder right now
+let hintOverride = '';
+
+function renderStep() {
+  const label = $('stepLabel'), name = $('stepName'), hint = $('stepHint'), main = $('btnMain'), ava = $('stepAva');
+  const n = N();
+  const join = S.phase === 'join';
+  main.hidden = false;
+  main.disabled = climbing !== null;
+  $('stepFoot').hidden = !join;
+  ava.hidden = false;
+  ava.disabled = !join;
+  if (join) {
+    const p = S.turn;
+    const seated = poleOf(p) >= 0;
+    const k = myRungs(p);
+    label.textContent = `輪到你準備（${p + 1} / ${n}）`;
+    name.textContent = S.names[p];
+    ava.innerHTML = avatarSVG(S.avatars[p]);
+    hint.textContent = hintOverride || (seated
+      ? `起點選好了。可以在梯子上點一下加橫線（${k} / ${MY_RUNGS}），好了就換下一位。`
+      : '先按「做人物」做出自己的樣子，再到梯子下方點一個空位當起點。');
+    main.textContent = p === n - 1 ? '全部就緒，開爬' : '好了，換下一位';
+    main.disabled = !seated;
+    $('btnUndo').disabled = k === 0;
+    const pips = $('pips');
+    pips.textContent = '';
+    pips.append('我的橫線');
+    for (let i = 0; i < MY_RUNGS; i++) pips.append(el('i', i < k ? 'is-on' : ''));
+  } else if (allDone()) {
+    label.textContent = `全部爬完（${n} / ${n}）`;
+    name.textContent = '紅包發完了';
+    hint.textContent = '誰拿到什麼都在紀錄裡，可以複製後貼到群組。';
+    main.hidden = true;
+    ava.hidden = true;
+  } else {
+    label.textContent = `開爬（${S.climbed.length} / ${n}）`;
+    name.textContent = climbing !== null ? S.names[climbing] : S.climbed.length ? '下一位是誰？' : '誰先爬？';
+    hint.textContent = climbing !== null ? '往上爬，遇到橫線就轉彎。' : hintOverride || '按「下一位開爬」隨機抽一位，或直接點梯子下方的人物。';
+    main.textContent = '下一位開爬';
+    if (climbing !== null) ava.innerHTML = avatarSVG(S.avatars[climbing]); else ava.hidden = true;
+  }
+  [...$('howList').children].forEach((li, i) => li.classList.toggle('is-now', !allDone() && (join ? i === 0 : i > 0)));
+}
+
+function renderLadder() {
+  const n = N();
+  $('ladder').style.setProperty('--n', n);
+  const done = new Set(S.climbed.map(k => k.p));
+  const big = bigSet(S.prizes);
+
+  const prizes = $('prizes');
+  prizes.textContent = '';
+  const arrived = new Map(S.climbed.map(k => [k.end, k.p]));
+  S.deal.forEach((prizeIdx, c) => {
+    const box = el('div', 'prize' + (big.has(prizeIdx) ? ' is-big' : '') + (arrived.has(c) ? ' is-taken' : ''));
+    const who = arrived.has(c) ? avaEl(arrived.get(c), 'prize-who is-set') : el('span', 'prize-who');
+    if (arrived.has(c)) who.title = S.names[arrived.get(c)];
+    box.append(who, el('span', 'prize-tag' + (prizeValue(S.prizes[prizeIdx]) === null ? '' : ' is-num'), prizeLabel(S.prizes[prizeIdx])));
+    prizes.append(box);
+  });
+
+  const svg = $('svg');
+  svg.setAttribute('viewBox', `0 0 ${n * 100} 1000`);
+  svg.textContent = '';
+  for (let c = 0; c < n; c++) svg.append(svgEl('line', 'pole', { x1: X(c), y1: 0, x2: X(c), y2: 1000 }));
+  const shown = new Set();
+  const trails = [];
+  S.climbed.forEach(k => {
+    const path = pathFrom(poleOf(k.p));
+    path.cross.forEach(r => { if (r !== undefined) shown.add(r); });
+    trails.push(path.pts);
+  });
+  trails.forEach(pts => svg.append(svgEl('polyline', 'trail', { points: ptsAttr(pts) })));
+  const live = svgEl('polyline', 'trail is-live', { points: '' });
+  live.id = 'live';
+  svg.append(live);
+  S.rungs.forEach((g, i) => {
+    const cls = 'rung' + (g.u !== null ? ' is-added' : '') + (shown.has(i) || allDone() ? ' is-shown' : '');
+    const line = svgEl('line', cls, { x1: X(g.c), y1: Y(g.l), x2: X(g.c + 1), y2: Y(g.l) });
+    line.dataset.i = i;
+    svg.append(line);
+  });
+
+  $('body').classList.toggle('can-add', S.phase === 'join');
+  $('fog').textContent = S.phase === 'join' ? '原本的橫線藏起來了　點這裡可以加橫線' : '';
+
+  const seats = $('seats');
+  seats.textContent = '';
+  S.seats.forEach((p, c) => {
+    const b = el('button', 'seat');
+    b.type = 'button';
+    b.dataset.c = c;
+    if (p === null) {
+      b.classList.add('is-empty');
+      b.append(el('span', 'seat-ava', '＋'), el('span', 'seat-name', ''));
+      b.setAttribute('aria-label', `第 ${c + 1} 條線，空位`);
+      if (S.phase === 'join') b.classList.add('is-open'); else b.disabled = true;
+    } else {
+      b.append(avaEl(p, 'seat-ava'), el('span', 'seat-name', S.names[p]));
+      b.setAttribute('aria-label', `第 ${c + 1} 條線，${S.names[p]}` + (done.has(p) ? '，已經爬完' : ''));
+      if (S.phase === 'join') {
+        if (p === S.turn) b.classList.add('is-current'); else b.disabled = true;
+      } else if (done.has(p)) { b.classList.add('is-done'); b.disabled = true; }
+      else if (climbing === p) { b.classList.add('is-active'); b.disabled = true; }
+      else b.classList.add('can-climb');
+    }
+    seats.append(b);
+  });
+  fitColumns();
+}
+
+function fitColumns() {
+  const w = $('body').getBoundingClientRect().width;
+  $('ladder').classList.toggle('is-wide', w / N() >= 72);
+}
+
+function renderLog() {
+  const big = bigSet(S.prizes);
+  const ol = $('log');
+  ol.textContent = '';
+  S.climbed.forEach(k => {
+    const prizeIdx = S.deal[k.end];
+    const li = el('li', big.has(prizeIdx) ? 'is-big' : '');
+    li.append(avaEl(k.p, ''), el('span', 'who', S.names[k.p]), el('span', 'amt', prizeLabel(S.prizes[prizeIdx])));
+    ol.append(li);
+  });
+  $('logEmpty').hidden = S.climbed.length > 0;
+  $('btnCopy').disabled = S.climbed.length === 0;
+  $('progress').textContent = `${S.climbed.length} / ${N()}`;
+  $('copyFallback').hidden = true;
+}
+
+function renderTally() {
+  const names = parseLines($('inNames').value);
+  const prizes = parseLines($('inPrizes').value);
+  $('namesTally').textContent = `${names.length} 人`;
+  const nums = prizes.map(prizeValue).filter(v => v !== null);
+  const sum = nums.reduce((a, b) => a + b, 0);
+  $('prizesTally').textContent = `${prizes.length} 包` + (nums.length ? `，合計 $${sum.toLocaleString('en-US')}` : '');
+}
+
+function render(fields = false) {
+  $('subtitle').textContent = `${N()} 人，爬到哪包拿哪包`;
+  renderStep();
+  renderLadder();
+  renderLog();
+  if (fields) {
+    $('inNames').value = S.draftNames ?? S.names.join('\n');
+    $('inPrizes').value = S.draftPrizes ?? S.prizes.join('\n');
+    $('inSound').checked = !!S.sound;
+    $('setupError').textContent = '';
+    renderTally();
+  }
+}
+
+/* ---------- Getting ready: character, starting pole, rungs ---------- */
+let makerP = null;
+function openMaker() {
+  if (S.phase !== 'join') return;
+  makerP = S.turn;
+  $('mkWho').textContent = S.names[makerP];
+  renderMaker();
+  const dlg = $('maker');
+  try { if (!dlg.open) dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
+}
+function renderMaker() {
+  const a = S.avatars[makerP];
+  $('mkAva').innerHTML = avatarSVG(a);
+  const rows = $('mkRows');
+  rows.textContent = '';
+  PARTS.forEach(part => {
+    const row = el('div', 'mk-row');
+    const prev = el('button', '', '‹'), next = el('button', '', '›');
+    prev.type = next.type = 'button';
+    prev.dataset.k = next.dataset.k = part.key;
+    prev.dataset.d = '-1'; next.dataset.d = '1';
+    prev.setAttribute('aria-label', `上一種${part.label}`);
+    next.setAttribute('aria-label', `下一種${part.label}`);
+    row.append(el('span', 'mk-label', part.label), prev, el('span', 'mk-val', part.names[a[part.key]]), next);
+    rows.append(row);
+  });
+}
+function closeMaker() {
+  const dlg = $('maker');
+  try { dlg.close(); } catch { dlg.removeAttribute('open'); }
+  makerP = null;
+  save();
+  render();
+}
+
+function seatClick(c) {
+  const p = S.turn;
+  const there = S.seats[c];
+  if (there === p) { openMaker(); return; }
+  if (there !== null) return;
+  const old = poleOf(p);
+  if (old >= 0) S.seats[old] = null;
+  S.seats[c] = p;
+  hintOverride = '';
+  tone(660 + c * 20, 0.09);
+  save();
+  render();
+}
+function nextPerson() {
+  if (poleOf(S.turn) < 0) return;
+  hintOverride = '';
+  S.turn++;
+  if (S.turn >= N()) { S.phase = 'climb'; tone(784, 0.25); } else tone(880, 0.12);
+  save();
+  render();
+}
+function autoRest() {
+  const n = N();
+  const left = [];
+  for (let p = S.turn; p < n; p++) if (poleOf(p) < 0) left.push(p);
+  const free = S.seats.flatMap((p, c) => (p === null ? [c] : []));
+  shuffled(left.length).forEach((k, i) => { S.seats[free[i]] = left[k]; });
+  S.turn = n;
+  S.phase = 'climb';
+  hintOverride = '';
+  tone(784, 0.25);
+  save();
+  render();
+}
+function addRung(ev) {
+  if (S.phase !== 'join') return;
+  const n = N(), p = S.turn;
+  const r = $('body').getBoundingClientRect();
+  const fx = (ev.clientX - r.left) / r.width * n;          // pole c sits at c + 0.5
+  const fy = (ev.clientY - r.top) / r.height * 1000;
+  if (fx < 0.5 || fx > n - 0.5) return;
+  if (myRungs(p) >= MY_RUNGS) {
+    hintOverride = `${S.names[p]} 的 ${MY_RUNGS} 條橫線用完了。想重畫可以按「收回上一條橫線」。`;
+    renderStep();
+    return;
+  }
+  const c = Math.min(n - 2, Math.max(0, Math.floor(fx - 0.5)));
+  const t = (940 - fy) / (880 / LEVELS) - 0.5;              // level counted from the bottom
+  const want = Math.min(LEVELS - 1, Math.max(1, 2 * Math.round((t - 1) / 2) + 1));
+  const has = (l, cc) => S.rungs.some(g => g.l === l && g.c === cc);
+  const free = l => l >= 1 && l < LEVELS && !has(l, c) && !has(l, c - 1) && !has(l, c + 1);
+  const level = [want, want - 2, want + 2].find(free);
+  if (level === undefined) {
+    hintOverride = '這裡已經有別人加的橫線了，往上或往下換個位置。';
+    renderStep();
+    return;
+  }
+  S.rungs.push({ l: level, c, u: p });
+  hintOverride = '';
+  tone(520 + level * 18, 0.08, 0, 'square', 0.06);
+  save();
+  render();
+}
+function undoRung() {
+  for (let i = S.rungs.length - 1; i >= 0; i--) {
+    if (S.rungs[i].u === S.turn) { S.rungs.splice(i, 1); break; }
+  }
+  hintOverride = '';
+  save();
+  render();
+}
+
+/* ---------- Climbing ---------- */
+function climb(p) {
+  if (S.phase !== 'climb' || climbing !== null) return;
+  if (S.climbed.some(k => k.p === p)) return;
+  const n = N();
+  const path = pathFrom(poleOf(p));
+  const finish = () => {
+    S.climbed.push({ p, end: path.end });
+    climbing = null;
+    $('marker').hidden = true;
+    save();
+    render();
+    const box = $('prizes').children[path.end];
+    if (box) box.classList.add('is-landing');
+    showResult(p, path.end);
+  };
+  hintOverride = '';
+  if (reduceMotion.matches) { finish(); return; }
+
+  climbing = p;
+  render();
+  const live = $('live'), marker = $('marker');
+  marker.innerHTML = avatarSVG(S.avatars[p]);
+  const place = (x, y) => {
+    marker.style.left = (x / (n * 100) * 100) + '%';
+    marker.style.top = (y / 1000 * 100) + '%';
+  };
+  // Time per segment: 3.4 s for the full height, a quick step across each rung.
+  const segs = [];
+  let total = 0;
+  for (let i = 0; i < path.pts.length - 1; i++) {
+    const a = path.pts[i], b = path.pts[i + 1];
+    const d = a[1] === b[1] ? 240 : Math.abs(b[1] - a[1]) / 1000 * 3400;
+    segs.push({ a, b, t0: total, d, rung: path.cross[i] });
+    total += d;
+  }
+  place(path.pts[0][0], path.pts[0][1]);
+  marker.hidden = false;
+  tone(440, 0.12);
+  let seg = -1, turns = 0, start = null;
+  const frame = now => {
+    if (start === null) start = now;
+    const t = Math.max(0, now - start);
+    while (seg + 1 < segs.length && t >= segs[seg + 1].t0) {
+      seg++;
+      const s = segs[seg];
+      if (s.rung !== undefined) {
+        const line = $('svg').querySelector(`.rung[data-i="${s.rung}"]`);
+        if (line) line.classList.add('is-shown');
+        tone(560 + turns * 45, 0.07, 0, 'square', 0.07);
+        turns++;
+      }
+    }
+    if (t >= total) { finish(); return; }
+    const s = segs[seg];
+    const k = Math.min(1, (t - s.t0) / s.d);
+    const x = s.a[0] + (s.b[0] - s.a[0]) * k, y = s.a[1] + (s.b[1] - s.a[1]) * k;
+    place(x, y);
+    live.setAttribute('points', ptsAttr([...path.pts.slice(0, seg + 1), [x, y]]));
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+function climbNext() {
+  const left = waiting();
+  if (left.length) climb(left[randInt(left.length)]);
+}
+
+/* ---------- Result sheet ---------- */
+function showResult(p, end) {
+  const dlg = $('result');
+  const prizeIdx = S.deal[end];
+  const raw = S.prizes[prizeIdx];
+  const isBig = bigSet(S.prizes).has(prizeIdx);
+  $('rsAva').innerHTML = avatarSVG(S.avatars[p]);
+  $('rsWho').textContent = S.names[p];
+  $('rsAmt').textContent = prizeLabel(raw);
+  $('rsAmt').className = 'rs-amt' + (prizeValue(raw) === null ? ' is-text' : '');
+  $('rsNote').textContent = isBig ? '頭獎！' : '';
+  dlg.classList.toggle('is-big', isBig);
+  $('rsNext').textContent = allDone() ? '看全部結果' : '下一位開爬';
+  stopConfetti();
+  try { if (!dlg.open) dlg.showModal(); } catch { dlg.setAttribute('open', ''); }
+  if (isBig) {
+    fanfare();
+    if (!reduceMotion.matches) confetti(190);
+  } else {
+    [659, 784, 988].forEach((f, i) => tone(f, 0.2, i * 0.08));
+  }
+  $('rsNext').focus({ preventScroll: true });
+}
+function closeResult(andClimb) {
+  const dlg = $('result');
+  stopConfetti();
+  try { dlg.close(); } catch { dlg.removeAttribute('open'); }
+  if (allDone()) $('hLog').scrollIntoView({ block: 'start', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+  else if (andClimb) climbNext();
+  else $('btnMain').focus({ preventScroll: true });
+}
+
+/* ---------- Confetti ---------- */
+let confRAF = 0;
+function stopConfetti() {
+  cancelAnimationFrame(confRAF);
+  const c = $('confetti');
+  const g = c.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, c.width, c.height);
+}
+function confetti(count) {
+  stopConfetti();
+  const c = $('confetti');
+  const r = c.getBoundingClientRect();
+  const d = Math.min(self.devicePixelRatio || 1, 2);
+  c.width = Math.round(r.width * d);
+  c.height = Math.round(r.height * d);
+  const g = c.getContext('2d');
+  g.setTransform(d, 0, 0, d, 0, 0);
+  const css = getComputedStyle(document.documentElement);
+  const colors = ['--vermilion', '--amber', '--gold', '--ink'].map(n => css.getPropertyValue(n).trim());
+  const parts = Array.from({ length: count }, (_, i) => ({
+    x: r.width / 2 + (Math.random() - 0.5) * r.width * 0.3,
+    y: r.height * 0.4,
+    vx: (Math.random() - 0.5) * 18,
+    vy: -Math.random() * 17 - 4,
+    w: 6 + Math.random() * 8,
+    h: 4 + Math.random() * 6,
+    a: Math.random() * 6.28,
+    va: (Math.random() - 0.5) * 0.4,
+    c: colors[i % colors.length],
+  }));
+  const t0 = performance.now(), life = 4000;
+  const frame = t => {
+    const age = t - t0;
+    g.clearRect(0, 0, r.width, r.height);
+    g.globalAlpha = Math.max(0, Math.min(1, (life - age) / 900));
+    for (const p of parts) {
+      p.vy += 0.42; p.vx *= 0.99;
+      p.x += p.vx; p.y += p.vy; p.a += p.va;
+      g.save();
+      g.translate(p.x, p.y);
+      g.rotate(p.a);
+      g.fillStyle = p.c;
+      g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      g.restore();
+    }
+    if (age < life) confRAF = requestAnimationFrame(frame);
+    else g.clearRect(0, 0, r.width, r.height);
+  };
+  confRAF = requestAnimationFrame(frame);
+}
+
+/* ---------- Results, reset, setup ---------- */
+function resultsText() {
+  const lines = S.climbed.map((k, i) => `${i + 1}. ${S.names[k.p]}：${prizeLabel(S.prizes[S.deal[k.end]])}`);
+  return ['爬階梯抽紅包結果', ...lines].join('\n');
+}
+function flash(btn, text) {
+  const keep = btn.dataset.label || btn.textContent;
+  btn.dataset.label = keep;
+  btn.textContent = text;
+  clearTimeout(btn._flash);
+  btn._flash = setTimeout(() => { btn.textContent = keep; }, 2000);
+}
+function confirmTwice(btn, armedText, fn) {   // in-page stand-in for a confirm box
+  if (btn.dataset.armed) {
+    clearTimeout(btn._arm);
+    delete btn.dataset.armed;
+    btn.textContent = btn.dataset.rest;
+    fn();
+    return;
+  }
+  btn.dataset.rest = btn.textContent;
+  btn.dataset.armed = '1';
+  btn.textContent = armedText;
+  btn._arm = setTimeout(() => {
+    delete btn.dataset.armed;
+    btn.textContent = btn.dataset.rest;
+  }, 4000);
+}
+const parseLines = v => v.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+const started = () => S.phase !== 'join' || S.turn > 0 || S.seats.some(x => x !== null);
+
+function applySetup() {
+  if (climbing !== null) return;
+  const names = parseLines($('inNames').value);
+  const prizes = parseLines($('inPrizes').value);
+  const err = $('setupError');
+  const n = names.length, m = prizes.length;
+  if (n < 2) { err.textContent = '名單至少要 2 個人，一行寫一個名字。'; return; }
+  if (n > MAX_PEOPLE) { err.textContent = `名單有 ${n} 人，一座梯子最多 ${MAX_PEOPLE} 人。請分成兩座來爬。`; return; }
+  if (m !== n) {
+    err.textContent = `名單有 ${n} 人，紅包有 ${m} 包。請` +
+      (m < n ? `再補 ${n - m} 包` : `刪掉 ${m - n} 包`) + '，讓兩邊一樣多。';
+    return;
+  }
+  err.textContent = '';
+  const go = () => {
+    hintOverride = '';
+    S = fresh(names, prizes, S);
+    save();
+    render(true);
+    $('setup').open = false;
+    $('btnMain').scrollIntoView({ block: 'center', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+  };
+  if (started()) confirmTwice($('btnApply'), '遊戲進行中，再按一次就清空重來', go);
+  else go();
+}
+
+/* ---------- Events ---------- */
+$('btnMain').addEventListener('click', () => {
+  if (climbing !== null) return;
+  if (S.phase === 'join') nextPerson(); else climbNext();
+});
+$('btnAvatar').addEventListener('click', openMaker);
+$('stepAva').addEventListener('click', openMaker);
+$('btnUndo').addEventListener('click', () => { if (S.phase === 'join') undoRung(); });
+$('btnAuto').addEventListener('click', () => {
+  if (S.phase !== 'join') return;
+  confirmTwice($('btnAuto'), '再按一次：其他人隨機選位，直接開爬', autoRest);
+});
+$('seats').addEventListener('click', ev => {
+  const b = ev.target.closest('.seat');
+  if (!b || b.disabled) return;
+  const c = Number(b.dataset.c);
+  if (S.phase === 'join') seatClick(c);
+  else if (S.seats[c] !== null) climb(S.seats[c]);
+});
+$('body').addEventListener('click', addRung);
+$('mkRows').addEventListener('click', ev => {
+  const b = ev.target.closest('button');
+  if (!b || makerP === null) return;
+  const part = PARTS.find(x => x.key === b.dataset.k);
+  const a = S.avatars[makerP];
+  a[part.key] = (a[part.key] + Number(b.dataset.d) + part.names.length) % part.names.length;
+  tone(700, 0.04);
+  renderMaker();
+  const again = $('mkRows').querySelector(`button[data-k="${b.dataset.k}"][data-d="${b.dataset.d}"]`);
+  if (again) again.focus({ preventScroll: true });
+});
+$('mkRandom').addEventListener('click', () => {
+  if (makerP === null) return;
+  S.avatars[makerP] = randomAvatar();
+  tone(880, 0.08);
+  renderMaker();
+});
+$('mkDone').addEventListener('click', closeMaker);
+$('maker').addEventListener('cancel', ev => { ev.preventDefault(); closeMaker(); });
+$('rsNext').addEventListener('click', () => closeResult(true));
+$('result').addEventListener('cancel', ev => { ev.preventDefault(); closeResult(false); });
+
+$('btnCopy').addEventListener('click', () => {
+  const text = resultsText();
+  const fallback = () => {
+    const ta = $('copyFallback');
+    ta.hidden = false;
+    ta.value = text;
+    ta.focus();
+    ta.select();
+  };
+  try {
+    navigator.clipboard.writeText(text).then(() => flash($('btnCopy'), '已複製'), fallback);
+  } catch { fallback(); }
+});
+$('btnAgain').addEventListener('click', () => {
+  if (climbing !== null) return;
+  const go = () => {
+    hintOverride = '';
+    const avatars = S.avatars;
+    S = fresh(S.names, S.prizes, S);
+    S.avatars = avatars;             // same people, so they keep the characters they made
+    save();
+    render(true);
+  };
+  if (started()) confirmTwice($('btnAgain'), '再按一次，清空這一局', go);
+  else { go(); flash($('btnAgain'), '已換新梯子'); }
+});
+
+$('inNames').addEventListener('input', ev => { S.draftNames = ev.target.value; renderTally(); save(); });
+$('inPrizes').addEventListener('input', ev => { S.draftPrizes = ev.target.value; renderTally(); save(); });
+$('inSound').addEventListener('change', ev => { S.sound = ev.target.checked; save(); if (S.sound) tone(784, 0.12); });
+$('btnApply').addEventListener('click', applySetup);
+if (self.ResizeObserver) new ResizeObserver(fitColumns).observe($('body'));
+else addEventListener('resize', fitColumns);
+
+/* ---------- Boot ---------- */
+S = load() || fresh(DEFAULT_NAMES, DEFAULT_PRIZES);
+render(true);
+const hot = window.claude && window.claude.hot;
+if (hot) {
+  const restore = d => { if (valid(d) && climbing === null) { S = adoptPrizes(d, d.climbed.length); render(true); } };
+  if (hot.snapshot) hot.snapshot(() => S);
+  if (hot.ready) hot.ready(restore); else restore(hot.data);
+}
+})();
+</script>
+</body>
+</html>
