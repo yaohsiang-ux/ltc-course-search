@@ -1433,7 +1433,7 @@ function draw() {
     if (newReady.length && !order.length) [988, 1319].forEach((f, i) => tone(f, 0.16, 0.45 + i * 0.12, 'square', 0.06));
     say(tileName(tile));
     if (order.length) {
-      setTimeout(() => { busy = false; openPick(); }, reduceMotion.matches ? 0 : 1200);
+      setTimeout(() => { busy = false; openPick(); }, reduceMotion.matches ? 0 : 700);
     } else {
       busy = false;
     }
@@ -1444,7 +1444,7 @@ function draw() {
   if (reduceMotion.matches) { land(); return; }
   const bigTile = $('bigTile');
   let i = 0;
-  const steps = 9;
+  const steps = 5;
   const step = () => {
     if (i >= steps) { land(); return; }
     bigTile.textContent = '';
@@ -1653,16 +1653,16 @@ function openReveal(ks) {           // ks = [{ p, e }]: one envelope, or the env
 
   void row.offsetWidth;
   items.forEach(it => it.env.classList.add('shake'));
-  for (let i = 0; i < 8; i++) tone(180 + (i % 2) * 40, 0.05, i * 0.12, 'square', 0.05);
+  for (let i = 0; i < 5; i++) tone(180 + (i % 2) * 40, 0.05, i * 0.12, 'square', 0.05);
   later(() => {
     items.forEach(it => { it.env.classList.remove('shake'); it.env.classList.add('open'); });
     tone(392, 0.12, 0, 'sine', 0.1);
-  }, 1050);
+  }, 600);
   later(() => {
     const nums = items.filter(it => it.val !== null);
     if (!nums.length) { finish(); return; }
     let t0 = null, lastTick = 0;
-    const dur = 900;
+    const dur = 500;
     const frame = t => {
       if (t0 === null) t0 = t;
       const p = Math.min(1, Math.max(0, (t - t0) / dur));
@@ -1672,7 +1672,7 @@ function openReveal(ks) {           // ks = [{ p, e }]: one envelope, or the env
       if (p < 1) requestAnimationFrame(frame); else finish();
     };
     requestAnimationFrame(frame);
-  }, 1050 + 900);
+  }, 600 + 650);
 }
 function closeReveal() {
   if (revealBusy) return;
