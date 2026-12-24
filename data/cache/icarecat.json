@@ -6091,5 +6091,23 @@
   "organizer": "雙和醫院附設護理之家",
   "price": "900",
   "online": false
+ },
+ "98737": {
+  "title": "心肺復甦術暨自動體外電擊器(CPR+AED)",
+  "start": "2027-01-24",
+  "end": "2027-01-24",
+  "location": "臺中市西屯區大墩二十街99號2樓",
+  "organizer": "米滿綜合長照機構",
+  "price": "700",
+  "online": false
+ },
+ "98736": {
+  "title": "CPR＋AED 急救實務訓練課程",
+  "start": "2027-03-28",
+  "end": "2027-03-28",
+  "location": "高雄市左營區至聖路160號4樓",
+  "organizer": "四海頤家社區長照機構",
+  "price": "1000",
+  "online": false
  }
 }
