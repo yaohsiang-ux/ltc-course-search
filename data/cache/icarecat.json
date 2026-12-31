@@ -6505,5 +6505,59 @@
   "organizer": "歲悅股份有限公司",
   "price": "200",
   "online": false
+ },
+ "99270": {
+  "title": "基本救命訓練課程(CPR+AED)-副本",
+  "start": "2027-03-27",
+  "end": "2027-03-27",
+  "location": "臺中市豐原區豐南街2號12樓",
+  "organizer": "家圓居家式長照機構",
+  "price": "600",
+  "online": false
+ },
+ "99271": {
+  "title": "基本救命訓練課程(CPR+AED)-副本",
+  "start": "2027-03-27",
+  "end": "2027-03-27",
+  "location": "臺中市豐原區豐南街2號12樓",
+  "organizer": "家圓居家式長照機構",
+  "price": "600",
+  "online": false
+ },
+ "99267": {
+  "title": "長照BA08-足部照護課程",
+  "start": "2027-02-20",
+  "end": "2027-02-21",
+  "location": "臺中市豐原區豐南街2號12樓",
+  "organizer": "家圓居家式長照機構",
+  "price": "2500",
+  "online": false
+ },
+ "99266": {
+  "title": "基本救命訓練課程(CPR+AED)",
+  "start": "2027-03-27",
+  "end": "2027-03-27",
+  "location": "臺中市豐原區豐南街2號12樓",
+  "organizer": "家圓居家式長照機構",
+  "price": "600",
+  "online": false
+ },
+ "99265": {
+  "title": "基本救命訓練課程(CPR+AED)",
+  "start": "2027-01-31",
+  "end": "2027-01-31",
+  "location": "臺中市豐原區豐南街2號12樓",
+  "organizer": "家圓居家式長照機構",
+  "price": "600",
+  "online": false
+ },
+ "99264": {
+  "title": "五合一課程",
+  "start": "2027-01-24",
+  "end": "2027-01-31",
+  "location": "屏東縣潮州鎮南京路163號",
+  "organizer": "樂齡健安長照有限公司",
+  "price": "1800",
+  "online": false
  }
 }
